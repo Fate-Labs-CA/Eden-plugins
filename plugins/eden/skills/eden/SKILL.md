@@ -9,7 +9,7 @@ Eden turns one sentence into a tested model. It finds data with clear rights, pi
 
 ## The usual path
 
-1. `start_build` with the person's sentence. Set `accept_terms` to true only if they agreed that Eden's worker may read the request and to the base model's license. Without it, the build still runs but makes no worker calls.
+1. `start_build` with the person's sentence. Set `accept_terms` to true only if they agreed that Eden's worker may read the request and to the base model's license. Without it, Eden stops and says so when it needs a worker to read the request or the license has conditions.
 2. `wait_for_build` until `still_running` is false. Call it again with `next_cursor` to keep following. It waits at most 55 seconds each time.
 3. Read `waiting_for` on the build, then act:
    - `approve_offer`: show the person the `offer`. After they agree, `answer_decision` with `approve`. Use `revise` if they want a different offer.
