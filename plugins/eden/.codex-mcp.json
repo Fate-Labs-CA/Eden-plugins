@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "eden": {
+      "command": "python3",
+      "args": ["./server/eden_mcp.py"],
+      "cwd": ".",
+      "env_vars": ["EDEN_API_KEY", "EDEN_BASE_URL"]
+    }
+  }
+}

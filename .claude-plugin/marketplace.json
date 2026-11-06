@@ -1,0 +1,11 @@
+{
+  "name": "eden-plugins",
+  "owner": { "name": "Fate Labs" },
+  "plugins": [
+    {
+      "name": "eden",
+      "source": "./plugins/eden",
+      "description": "Build, follow and test private models with Eden from your agent."
+    }
+  ]
+}
