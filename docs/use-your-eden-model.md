@@ -5,7 +5,7 @@ Eden's gateway answers two formats for a promoted model:
 - OpenAI Chat Completions: `BASE/v1/chat/completions`. Set the client's base URL to `BASE/v1`.
 - Anthropic Messages: `BASE/v1/messages`. Set the client's base URL to `BASE`.
 
-It does not answer the OpenAI Responses API (`/v1/responses`) today, so a client that only speaks Responses cannot use it yet.
+It also answers the OpenAI Responses API (`/v1/responses`, added to Eden on 2026-11-23), so clients that only speak Responses, such as Codex, can use it. That route has not yet been run against a live harness.
 
 Eden's integration prompt (`integration_prompts`) tells you your own values. The snippets below read them from three environment variables, so no key is ever pasted into a file:
 
@@ -103,7 +103,7 @@ Older docs call the type `openai_legacy`. Use whichever `/provider` in your Kimi
 
 ## Codex
 
-`~/.codex/config.toml` (project `.codex/config.toml` files ignore providers). Codex's docs show only `wire_api = "responses"`, and Eden's gateway does not answer that format yet, so this does not work today. The snippet is what it will be once the gateway adds `/v1/responses`:
+`~/.codex/config.toml` (project `.codex/config.toml` files ignore providers). Codex's docs show only `wire_api = "responses"`. Eden's gateway answers `/v1/responses` since 2026-11-23 (not yet run with Codex itself):
 
 ```toml
 model = "my-eden-model"
