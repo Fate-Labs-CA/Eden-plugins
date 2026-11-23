@@ -1,10 +1,26 @@
 # Eden plugins
 
-Let Claude Code, Codex, Kimi Code or any MCP client drive Eden: start a build, follow it, answer its decisions, read its traces, compare checkpoints and test a model.
+Let Estelle, Claude Code, Codex, Kimi Code, Grok Build, Pi, OpenCode, Cursor or any MCP client drive Eden: start a build, follow it, answer its decisions, read its traces, compare checkpoints and test a model.
 
 This repo is private and holds client code only. It talks to Eden over Eden's API. There's one server file, Python 3.9 or newer, with nothing to install.
 
 **Promote stays a person's click in the Eden app.** There's no tool for it, and Eden refuses every other way. An agent's answers are recorded as an agent's, never as a person's.
+
+## Estelle first
+
+Estelle is the founder's coding platform. It installs into the same hosts as Eden and has no model of its own, so Eden works beside it in each one: install Estelle for your host from [Estelle's install pages](https://github.com/Fate-Labs-CA/estelle-plugins/tree/main/docs/install), then add Eden from the section for that host below. Hosts, in order:
+
+| Host | Estelle | Eden |
+|---|---|---|
+| Claude Code | [install](https://github.com/Fate-Labs-CA/estelle-plugins/blob/main/docs/install/claude.md) | [below](#claude-code) |
+| Codex | [install](https://github.com/Fate-Labs-CA/estelle-plugins/blob/main/docs/install/codex.md) | [below](#codex) |
+| Kimi Code | [install](https://github.com/Fate-Labs-CA/estelle-plugins/blob/main/docs/install/kimi.md) | [below](#kimi-code) |
+| Grok Build | [install](https://github.com/Fate-Labs-CA/estelle-plugins/blob/main/docs/install/grok.md) | [below](#grok-build) |
+| Pi | [install](https://github.com/Fate-Labs-CA/estelle-plugins/blob/main/docs/install/pi.md) | [below](#pi) |
+| OpenCode | [install](https://github.com/Fate-Labs-CA/estelle-plugins/blob/main/docs/install/opencode.md) | [below](#opencode) |
+| Cursor | [install](https://github.com/Fate-Labs-CA/estelle-plugins/blob/main/docs/install/cursor.md) | [below](#cursor) |
+
+To run the open model Eden trained for you inside any of these, see [Use your Eden model in your coding agent](docs/use-your-eden-model.md). It has a config snippet for each harness that can take a custom model.
 
 ## First, get a key
 
@@ -68,52 +84,69 @@ To teach the agent the workflow too, give it [`plugins/eden/skills/eden/SKILL.md
 
 To bring a repo and its production traces to Eden, the agent uses [`plugins/eden/skills/eden-export/SKILL.md`](plugins/eden/skills/eden-export/SKILL.md). It runs `eden export` in the customer's repo, which replaces every frontier reply with `REDACTED` before anything leaves the machine, and sends the bundle only after a person says yes.
 
-## Grok, OpenCode, Pi and other clients
+## Grok Build
 
-Same server file for all of them. Use the full path, and keep the key in the environment you start the client from.
-
-**Grok (Grok Build).** From the xAI docs:
+Eden ships a Grok plugin: `plugins/eden/.grok-plugin/plugin.json` (skill plus MCP server) and a marketplace file at `.grok-plugin/marketplace.json`. Run on Grok 1.0.89: `grok plugin validate`, install and enable pass, and `grok mcp doctor` shows the server handshake.
 
 ```sh
-grok mcp add eden -e EDEN_BASE_URL=http://127.0.0.1:8787 -- python3 /path/to/Eden-plugins/plugins/eden/server/eden_mcp.py
-grok mcp doctor
+grok plugin install Fate-Labs-CA/Eden-plugins --trust
+grok plugin enable eden
+grok mcp doctor eden
 ```
 
-Or by hand in `~/.grok/config.toml` (`.grok/config.toml` in a repo with `--scope project`):
+While this repo is private, clone it and use `grok plugin marketplace add /path/to/Eden-plugins`, then `grok plugin install eden --trust`. Grok expands `${EDEN_API_KEY}` and `${EDEN_BASE_URL}` from the shell it starts in.
+
+Without the plugin, add the server by hand. xAI's docs show this, and `grok mcp add` writes the same thing:
+
+```sh
+grok mcp add eden -e EDEN_BASE_URL=http://127.0.0.1:8787 -e 'EDEN_API_KEY=${EDEN_API_KEY}' -- python3 /path/to/Eden-plugins/plugins/eden/server/eden_mcp.py
+```
 
 ```toml
 [mcp_servers.eden]
 command = "python3"
 args = ["/path/to/Eden-plugins/plugins/eden/server/eden_mcp.py"]
-env = { EDEN_BASE_URL = "http://127.0.0.1:8787" }
+env = { EDEN_BASE_URL = "http://127.0.0.1:8787", EDEN_API_KEY = "${EDEN_API_KEY}" }
 ```
 
-Grok passes `EDEN_API_KEY` through from the shell it starts in. Not run here: the `env` and key pass-through are from the docs, so check them with `grok mcp doctor`.
+## Pi
 
-**Kimi Code, by MCP config.** Besides the plugin above, `kimi mcp add --transport stdio eden -- python3 /path/to/Eden-plugins/plugins/eden/server/eden_mcp.py` writes `~/.kimi/mcp.json`, which has the standard `mcpServers` block shown under "Any other MCP client".
+Pi 1.5 and later (`@earendil-works/pi-coding-agent`) has MCP built in. Eden ships a Pi package at `plugins/eden` (`package.json` with a `pi` key, one extension that registers the server, and the skill):
 
-**OpenCode.** In `opencode.json` (the OpenCode docs give a local server as a `command` array and `environment`):
+```sh
+pi install git:github.com/Fate-Labs-CA/Eden-plugins
+```
+
+While this repo is private, clone it and run `pi install /path/to/Eden-plugins/plugins/eden`. Run on Pi 1.5.2: `pi -e plugins/eden/pi/eden-extension.mjs --mode rpc` reports `eden: connected, 23 tools`. Pi starts the server with its own environment, so `EDEN_API_KEY` and `EDEN_BASE_URL` come from the shell that starts Pi. Run `/mcp` to check.
+
+Without the package: `pi mcp add eden --env EDEN_BASE_URL=http://127.0.0.1:8787 --env 'EDEN_API_KEY=${EDEN_API_KEY}' -- python3 /path/to/Eden-plugins/plugins/eden/server/eden_mcp.py`, then `pi mcp list`. That writes `~/.pi/agent/mcp.json`, which has the standard `mcpServers` block.
+
+## Kimi Code, by MCP config
+
+Besides the plugin above, `kimi mcp add --transport stdio eden -- python3 /path/to/Eden-plugins/plugins/eden/server/eden_mcp.py` writes `~/.kimi/mcp.json`, which has the standard `mcpServers` block shown under "Any other MCP client". Kimi's docs name `~/.kimi-code/mcp.json` and `.kimi-code/mcp.json` for the same block, so use whichever your version reads.
+
+## OpenCode
+
+In `opencode.json`, the released OpenCode (1.19.6 types: `McpLocalConfig`) takes each server by name straight under `mcp`:
 
 ```json
 {
   "$schema": "https://opencode.ai/config.json",
   "mcp": {
-    "servers": {
-      "eden": {
-        "type": "local",
-        "command": ["python3", "/path/to/Eden-plugins/plugins/eden/server/eden_mcp.py"],
-        "environment": { "EDEN_API_KEY": "{env:EDEN_API_KEY}", "EDEN_BASE_URL": "http://127.0.0.1:8787" }
-      }
+    "eden": {
+      "type": "local",
+      "command": ["python3", "/path/to/Eden-plugins/plugins/eden/server/eden_mcp.py"],
+      "environment": { "EDEN_API_KEY": "{env:EDEN_API_KEY}", "EDEN_BASE_URL": "http://127.0.0.1:8787" }
     }
   }
 }
 ```
 
-OpenCode's older releases put the servers straight under `mcp` (no `servers` level). If yours does, drop that level. Not confirmed on a running OpenCode.
+OpenCode's docs site now shows the servers one level lower, under `mcp.servers`, which is the next config version. If your OpenCode is newer than 1.19 and ignores the server, add that level. Not run on OpenCode: it isn't installed here.
 
-**Pi.** Pi has no MCP of its own that we could confirm: the community `pi-mcp-adapter` package reads the standard `mcpServers` block from `~/.pi/agent/mcp.json` (global) or `.pi/mcp.json` (project). Install it with `pi install npm:pi-mcp-adapter`, restart Pi, and use the block under "Any other MCP client". Not confirmed: it comes from that package's README, not from Pi's own docs.
+## Cursor
 
-**Cursor.** The same `mcpServers` block, in `.cursor/mcp.json` (project) or `~/.cursor/mcp.json` (everywhere).
+The same `mcpServers` block, in `.cursor/mcp.json` (project) or `~/.cursor/mcp.json` (everywhere).
 
 Setting `EDEN_WEBHOOK_URL` (https, or http on this machine) pings once each time a build needs a person, finishes or stops. `EDEN_APP_URL` is where a person's links point (default `EDEN_BASE_URL`).
 

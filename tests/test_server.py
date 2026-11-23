@@ -278,7 +278,7 @@ class Boundary(unittest.TestCase):
 
     def test_no_factory_code_recipes_catalogs_or_secrets(self):
         tracked = subprocess.run(['git', 'ls-files', '--cached', '--others', '--exclude-standard'], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split('\n')
-        allowed = ('.agents/', '.claude-plugin/', 'plugins/eden/', 'tests/', 'README.md', '.gitignore')
+        allowed = ('.agents/', '.claude-plugin/', '.grok-plugin/', 'plugins/eden/', 'docs/', 'tests/', 'README.md', 'package.json', '.gitignore')
         for name in filter(None, tracked):
             self.assertTrue(name.startswith(allowed), name)
             text = (ROOT / name).read_text(errors='replace')
