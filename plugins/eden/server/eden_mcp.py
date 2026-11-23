@@ -106,11 +106,22 @@ def legal_next(view: dict, app_url: str) -> list:
         why, spends = WAITS.get(wait, ('A decision is waiting.', True))
         if view.get('requires_person') or wait == 'promote':
             moves = [{'move': wait or 'decide', 'who': 'person', 'spends_money': spends, 'approval_link': link, 'why': why}]
+        elif wait == 'approve_offer' and view.get('agent_may_approve') is False:
+            # The customer's agent cap says a person approves this one. Eden's own reason and cap are passed on as they are.
+            moves = [{'move': 'approve_offer', 'who': 'person', 'spends_money': True, 'approval_link': link, 'why': view.get('agent_approval_why') or why,
+                      'agent_cap_usd': view.get('agent_cap_usd'), 'offer_usd': view.get('offer_usd')}]
         else:
             moves = [{'move': 'answer_decision', 'who': 'agent', 'decision': wait, 'choices': view.get('choices') or [], 'spends_money': spends, 'why': why}]
-            if spends:
+            if spends and view.get('agent_may_approve') is not True:
                 moves[0]['ask_the_person_first'] = True
                 moves[0]['approval_link'] = link
+            if view.get('agent_may_approve') is True:
+                moves[0].update({'agent_cap_usd': view.get('agent_cap_usd'), 'offer_usd': view.get('offer_usd'), 'why': view.get('agent_approval_why') or why})
+        short = view.get('insufficient_credit')
+        if isinstance(short, dict):
+            moves.append({'move': 'top_up', 'who': 'person', 'spends_money': True, 'top_up_url': short.get('top_up_url'), 'add_at_least_usd': short.get('add_at_least_usd'),
+                          'balance_usd': short.get('balance_usd'), 'needed_usd': short.get('needed_usd'), 'waits': bool(short.get('waits')),
+                          'why': short.get('message') or 'The balance does not cover this run. It waits until it is paid.'})
     elif state == 'stopped':
         moves = [{'move': 'resume_build', 'who': 'agent', 'why': view.get('state_reason') or 'The build stopped. It can be resumed.'}]
     else:
@@ -153,9 +164,9 @@ def proof_view(view: dict, app_url: str) -> dict:
 class EdenRefused(Exception):
     """Eden said no, or couldn't be reached. The text is plain, and it never holds the key."""
 
-    def __init__(self, message: str, code: str = 'eden_error', field: str | None = None):
+    def __init__(self, message: str, code: str = 'eden_error', field: str | None = None, details: dict | None = None):
         super().__init__(message)
-        self.code, self.field = code, field
+        self.code, self.field, self.details = code, field, details or {}
 
 
 class Api:
@@ -208,7 +219,10 @@ class Api:
         if 200 <= status < 300 and document is not None:
             return document
         if isinstance(document, dict) and isinstance(document.get('error'), str):
-            raise EdenRefused(str(document.get('message') or f"Eden refused this ({document['error']})."), document['error'], document.get('field'))
+            # Keep every structured field (402 top-up, 403 approval link, 409 moves), so an agent reads the next move from data.
+            extra = {key: value for key, value in document.items() if key not in ('error', 'message', 'field')}
+            raise EdenRefused(str(document.get('message') or f"Eden refused this ({document['error']})."), document['error'], document.get('field'),
+                              {'status': status, **extra})
         raise EdenRefused(f'Eden sent an unexpected reply (HTTP {status}).', 'bad_reply')
 
     def download(self, path: str, target: Path, expected: int) -> None:
@@ -407,6 +421,16 @@ class Tools:
     def integration_prompts(self, build: str) -> dict:
         return self.api.call('GET', f'{self.api.project}/build-orders/{_piece(build)}/integration')
 
+    def get_agent_fleet(self) -> dict:
+        return self.api.call('GET', f'{self.api.project}/agent-fleet')
+
+    def scale_agents_quote(self, target_agents: int) -> dict:
+        """A quote only: nothing changes and nothing is charged. Over the cap, or short of credit, it answers with the move to make."""
+        return self.api.call('POST', f'{self.api.project}/agent-fleet/quote', {'target_agents': target_agents})
+
+    def scale_agents_apply(self, quote: str) -> dict:
+        return self.api.call('POST', f'{self.api.project}/agent-fleet/apply', {'quote': quote})
+
     def resume_build(self, build: str, request_key: str | None = None) -> dict:
         self.api.call('POST', f'{self.api.project}/build-orders/{_piece(build)}/resume', {'request_key': _key(request_key)})
         return self._build(build)
@@ -503,6 +527,11 @@ TOOLS = {
         'license_version': {'type': 'string', 'minLength': 1, 'maxLength': 128, 'description': (
             "Accepts the base model's license conditions, by the version in license_terms. Set it only after the person has read the "
             'conditions and said they accept them.')}, **KEY}, ('build', 'decision', 'choice')),
+    'get_agent_fleet': _tool("The customer's agent fleet: how many agents run, the cap, what it costs, and the legal next moves."),
+    'scale_agents_quote': _tool('Quote a change in how many agents run. Nothing changes and nothing is charged. If it is over the cap a person set, or the balance is short, the refusal carries approval_link or top_up_url for the person.', {
+        'target_agents': {'type': 'integer', 'minimum': 0, 'maximum': 5000, 'description': 'How many agents should run.'}}, ('target_agents',)),
+    'scale_agents_apply': _tool("Apply a quote from scale_agents_quote. Eden applies it only if it is still valid, under the cap and paid for. It is never applied twice.", {
+        'quote': {**ID, 'description': 'The quote ID from scale_agents_quote.'}}, ('quote',)),
     'resume_build': _tool('Pick a stopped build up where it stopped.', {**BUILD, **KEY}, ('build',)),
     'cancel_build': _tool("Stop a build's running job. It can be resumed.", BUILD, ('build',)),
     'list_runs': _tool("List a build's recorded training runs.", BUILD, ('build',)),
@@ -550,6 +579,8 @@ def _problem(tool: dict, arguments: Any) -> str | None:
             return f'{name} is out of range.'
         if 'minLength' in rule and len(value) < rule['minLength'] or 'maxLength' in rule and len(value) > rule['maxLength']:
             return f'{name} has the wrong length.'
+        if 'pattern' in rule and isinstance(value, str) and not re.fullmatch(rule['pattern'], value):
+            return f'{name} is not in the right form.'
     return None
 
 
@@ -575,7 +606,7 @@ class Server:
         try:
             document = getattr(self.tools, name)(**(arguments or {}))
         except EdenRefused as error:
-            return _text(json.dumps({'error': error.code, 'message': str(error), **({'field': error.field} if error.field else {})}), error=True)
+            return _text(json.dumps({**error.details, 'error': error.code, 'message': str(error), **({'field': error.field} if error.field else {})}), error=True)
         except Exception as error:  # A tool call must never bring the server down, or spill details.
             return _text(json.dumps({'error': 'tool_failed', 'message': f'The tool failed ({type(error).__name__}).'}), error=True)
         return {'content': [{'type': 'text', 'text': json.dumps(document, ensure_ascii=False)}], 'structuredContent': document, 'isError': False}

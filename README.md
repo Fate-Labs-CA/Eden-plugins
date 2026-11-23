@@ -160,11 +160,16 @@ Setting `EDEN_WEBHOOK_URL` (https, or http on this machine) pings once each time
 | Library | `list_models`, `list_recipes` |
 | Test | `load_model`, `test_model` |
 | Package | `package_info`, `download_package` |
+| Agent fleet | `get_agent_fleet`, `scale_agents_quote`, `scale_agents_apply` |
 | After promote | `request_pr`, `integration_prompts` |
 
 `build_status` gives the build's state (`working`, `needs_person`, `stopped`, `done`) and `legal_next`: every move and who may make it. A person's move carries an `approval_link`. `request_pr` never opens a pull request: before promotion it says so, and after it you get the person's link and the change to make.
 
-A refusal comes back as `isError`, with a stable `error` code and a plain `message`.
+`legal_next` also reads Eden's money answers from the build. When `agent_may_approve` is false, approving the offer is a person's move (with `approval_link`, `agent_cap_usd` and Eden's reason from `agent_approval_why`). When it is true, the agent may approve and is not told to ask first. When `insufficient_credit` is present, there is a person move `top_up` with `top_up_url`, `add_at_least_usd` and `waits`: the run does not start until it is paid, and it stays waiting at the offer.
+
+A refusal comes back as `isError`, with a stable `error` code and a plain `message`. Every other field Eden sent comes back too, and `status` is the HTTP status. A short balance (402) keeps `add_at_least_usd`, `top_up_url`, `balance_usd`, `needed_usd`, `waits` and `next`. An approval over the agent cap (403) keeps `approval_link`, `cap_usd` and `offer_usd`.
+
+`scale_agents_quote` changes nothing and charges nothing; `scale_agents_apply` takes the quote it returned. Over the cap, or short of credit, they refuse with the fields above.
 
 ## Tests
 

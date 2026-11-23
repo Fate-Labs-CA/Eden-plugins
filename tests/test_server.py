@@ -34,6 +34,7 @@ class Eden(http.server.ThreadingHTTPServer):
     def __init__(self):
         super().__init__(('127.0.0.1', 0), Handler)
         self.seen, self.fail_next, self.files, self.sha, self.cut = [], 0, dict(FILES), digest(FILES), False
+        self.fleet_refusal = None
         self.progress = {'id': BUILD, 'state': 'waiting', 'active_job': None, 'waiting_for': 'approve_offer', 'choices': ['approve', 'revise']}
 
 
@@ -85,6 +86,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(data[:-1] if server.cut else data)
             return None
+        if '/agent-fleet' in path:
+            if server.fleet_refusal:
+                return self._send(*server.fleet_refusal)
+            return self._send(200, {'path': path, 'method': self.command, 'body': body})
         if path == f'{base}/generations':
             return self._send(201, {'id': 'g' * 32, 'state': 'succeeded'})
         if path == f"{base}/jobs/{'g' * 32}/result":
@@ -260,6 +265,79 @@ class Case(unittest.TestCase):
             self.assertFalse((Path(folder).parent / 'escape.bin').exists())
 
 
+class MoneyAnswers(Case):
+    SHORT = {'error': 'insufficient_credit', 'message': 'You have $1.00. This run is estimated at $9.00.', 'balance_usd': 1.0, 'needed_usd': 9.0,
+             'add_at_least_usd': 8.0, 'top_up_url': 'https://app.example/#/settings/billing?add=8.00', 'waits': True, 'next': ['top_up', 'wait_for_payment', 'cancel']}
+
+    def error_of(self, reply):
+        self.assertTrue(reply['isError'])
+        return json.loads(reply['content'][0]['text'])
+
+    def moves(self, **fields):
+        self.eden.progress = {**self.eden.progress, **fields}
+        status = self.client.tool('build_status', build=BUILD)['structuredContent']
+        return {move['move']: move for move in status['legal_next']}
+
+    def test_a_402_keeps_every_field(self):
+        self.eden.fleet_refusal = (402, self.SHORT)
+        error = self.error_of(self.client.tool('scale_agents_quote', target_agents=700))
+        for key in ('add_at_least_usd', 'top_up_url', 'balance_usd', 'needed_usd', 'waits', 'next'):
+            self.assertEqual(error[key], self.SHORT[key], key)
+        self.assertEqual((error['error'], error['status']), ('insufficient_credit', 402))
+
+    def test_a_403_keeps_the_approval_link_and_cap(self):
+        refusal = {'error': 'agent_spend_needs_person', 'message': 'Over the cap.', 'cap_usd': 5.0, 'offer_usd': 9.0, 'approval_link': 'https://app.example/#/builds/x', 'next': ['ask_the_person']}
+        self.eden.fleet_refusal = (403, refusal)
+        error = self.error_of(self.client.tool('scale_agents_apply', quote='a' * 32))
+        for key in ('cap_usd', 'offer_usd', 'approval_link', 'next'):
+            self.assertEqual(error[key], refusal[key], key)
+        self.assertEqual(error['status'], 403)
+
+    def test_an_error_without_extra_fields_is_as_before(self):
+        self.eden.fleet_refusal = (400, {'error': 'bad_thing', 'message': 'No.', 'field': 'x'})
+        error = self.error_of(self.client.tool('get_agent_fleet'))
+        self.assertEqual((error['error'], error['message'], error['field']), ('bad_thing', 'No.', 'x'))
+
+    def test_over_the_cap_the_approval_is_a_persons(self):
+        moves = self.moves(agent_may_approve=False, agent_cap_usd=5.0, agent_approval_why='Over your cap of $5.00.', offer_usd=9.0)
+        self.assertEqual(moves['approve_offer']['who'], 'person')
+        self.assertIn('approval_link', moves['approve_offer'])
+        self.assertEqual((moves['approve_offer']['why'], moves['approve_offer']['agent_cap_usd']), ('Over your cap of $5.00.', 5.0))
+        self.assertNotIn('answer_decision', moves)
+
+    def test_under_the_cap_the_agent_may_approve_without_asking_first(self):
+        moves = self.moves(agent_may_approve=True, agent_cap_usd=20.0, agent_approval_why='Under your cap.', offer_usd=9.0)
+        self.assertEqual(moves['answer_decision']['who'], 'agent')
+        self.assertNotIn('ask_the_person_first', moves['answer_decision'])
+        self.assertEqual(moves['answer_decision']['agent_cap_usd'], 20.0)
+
+    def test_without_cap_data_the_agent_still_asks_first(self):
+        moves = self.moves()
+        self.assertIs(moves['answer_decision']['ask_the_person_first'], True)
+
+    def test_short_credit_adds_a_person_move_top_up_and_says_it_waits(self):
+        moves = self.moves(agent_may_approve=True, agent_cap_usd=20.0, agent_approval_why='ok', offer_usd=9.0, insufficient_credit=self.SHORT)
+        top = moves['top_up']
+        self.assertEqual((top['who'], top['top_up_url'], top['waits'], top['add_at_least_usd']), ('person', self.SHORT['top_up_url'], True, 8.0))
+
+    def test_no_top_up_move_when_credit_is_enough(self):
+        self.assertNotIn('top_up', self.moves(agent_may_approve=True, insufficient_credit=None))
+
+    def test_fleet_tools_reach_their_routes(self):
+        base = f'/api/projects/{PROJECT}/agent-fleet'
+        self.client.tool('get_agent_fleet')
+        self.client.tool('scale_agents_quote', target_agents=700)
+        self.client.tool('scale_agents_apply', quote='a' * 32)
+        seen = [(method, path, body) for method, path, body, _ in self.eden.seen if '/agent-fleet' in path]
+        self.assertEqual(seen, [('GET', base, None), ('POST', base + '/quote', {'target_agents': 700}), ('POST', base + '/apply', {'quote': 'a' * 32})])
+
+    def test_fleet_tools_refuse_bad_input_before_sending(self):
+        for name, arguments in (('scale_agents_quote', {'target_agents': -1}), ('scale_agents_quote', {'target_agents': 5001}), ('scale_agents_quote', {'target_agents': '7'}),
+                                ('scale_agents_quote', {}), ('scale_agents_apply', {'quote': 'nope'}), ('scale_agents_apply', {})):
+            self.assertTrue(self.client.tool(name, **arguments)['isError'], (name, arguments))
+        self.assertFalse(self.sent('/agent-fleet'))
+
+
 class Skill(unittest.TestCase):
     def test_the_skill_names_only_tools_that_exist(self):
         import re
@@ -267,7 +345,7 @@ class Skill(unittest.TestCase):
         from eden_mcp import TOOLS
         text = (ROOT / 'plugins/eden/skills/eden/SKILL.md').read_text()
         self.assertRegex(text, r'\A---\nname: eden\ndescription: .+\n---\n')
-        words = set(re.findall(r'`([a-z]+_[a-z_]+)`', text)) - {'accept_terms', 'still_running', 'next_cursor', 'waiting_for', 'approve_offer', 'retrain_or_deploy', 'no_api_key', 'request_key'}
+        words = set(re.findall(r'`([a-z]+_[a-z_]+)`', text)) - {'accept_terms', 'still_running', 'next_cursor', 'waiting_for', 'approve_offer', 'retrain_or_deploy', 'no_api_key', 'request_key', 'legal_next', 'top_up'}
         self.assertTrue(words)
         self.assertEqual(words - set(TOOLS), set())
         self.assertIn('Only a person can promote', text)
