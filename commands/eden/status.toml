@@ -1,0 +1,4 @@
+description = "Show where an Eden build is and what can happen next."
+prompt = """
+Use the Eden MCP tools to report on the Eden build {{args}} (if none is named, use list_builds and take the newest). Give its state, what it is waiting for, and legal_next: every move and who may make it. Do not make any move.
+"""

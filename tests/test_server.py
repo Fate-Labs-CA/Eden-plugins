@@ -175,7 +175,7 @@ class Case(unittest.TestCase):
         self.assertEqual(body['surface'], 'AGENT')
         self.assertEqual(body['approved_by'], 'test_agent')
         self.assertIs(body['pre_approved'], False)
-        self.assertEqual(body['request'], {'prompt': 'Sort tickets', 'terms_accepted': False, 'train_rows': 10, 'settings': {'steps': 2}})
+        self.assertEqual(body['request'], {'prompt': 'Sort tickets', 'train_rows': 10, 'settings': {'steps': 2}})  # no terms_accepted unless chosen, so standing consent applies (2026-11-26)
 
     def test_an_answer_is_recorded_as_an_agents_never_a_persons(self):
         self.assertFalse(self.client.tool('answer_decision', build=BUILD, decision='approve_offer', choice='approve')['isError'])
@@ -356,7 +356,9 @@ class Boundary(unittest.TestCase):
 
     def test_no_factory_code_recipes_catalogs_or_secrets(self):
         tracked = subprocess.run(['git', 'ls-files', '--cached', '--others', '--exclude-standard'], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split('\n')
-        allowed = ('.agents/', '.claude-plugin/', '.grok-plugin/', 'plugins/eden/', 'docs/', 'tests/', 'README.md', 'package.json', '.gitignore')
+        allowed = ('.agents/', '.claude-plugin/', '.grok-plugin/', 'plugins/eden/', 'docs/', 'tests/', 'README.md', 'LICENSE', 'package.json', '.gitignore',
+                   # the Gemini CLI extension and the Antigravity plugin sit at the repo root, where those hosts look for them
+                   '.antigravity-plugin/', 'assets/', 'commands/', 'rules/', 'skills/', 'GEMINI.md', 'gemini-extension.json', 'mcp_config.json')
         for name in filter(None, tracked):
             self.assertTrue(name.startswith(allowed), name)
             text = (ROOT / name).read_text(errors='replace')
@@ -368,3 +370,4 @@ class Boundary(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+

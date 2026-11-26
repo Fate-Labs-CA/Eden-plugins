@@ -1,0 +1,25 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "eden",
+  "displayName": "Fate Labs Eden",
+  "version": "0.1.0",
+  "description": "Build, follow and test private models with Eden from Antigravity. Promote stays a person's click in the Eden app.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Build me a model that sorts support emails into billing, bug and feature request",
+    "Where is my Eden build, and what is it waiting for?",
+    "Stop my running Eden build"
+  ],
+  "author": {
+    "name": "Fate Labs",
+    "url": "https://fatelabs.ca"
+  },
+  "homepage": "https://eden.fatelabs.ca",
+  "repository": "https://github.com/Fate-Labs-CA/Eden-plugins",
+  "keywords": [
+    "eden",
+    "mcp",
+    "model-training"
+  ],
+  "license": "SEE LICENSE IN LICENSE"
+}

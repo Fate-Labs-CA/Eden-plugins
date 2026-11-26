@@ -3,10 +3,18 @@
   "version": "0.1.0",
   "private": true,
   "description": "Eden for coding agents. For Pi, installing this repo gives the same package as plugins/eden.",
-  "keywords": ["pi-package", "eden", "mcp"],
-  "license": "UNLICENSED",
+  "keywords": [
+    "pi-package",
+    "eden",
+    "mcp"
+  ],
+  "license": "SEE LICENSE IN LICENSE",
   "pi": {
-    "extensions": ["./plugins/eden/pi/eden-extension.mjs"],
-    "skills": ["./plugins/eden/skills"]
+    "extensions": [
+      "./plugins/eden/pi/eden-extension.mjs"
+    ],
+    "skills": [
+      "./plugins/eden/skills"
+    ]
   }
 }

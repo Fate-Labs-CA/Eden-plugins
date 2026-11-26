@@ -1,0 +1,24 @@
+{
+  "mcpServers": {
+    "eden": {
+      "command": "python3",
+      "args": ["${PLUGIN_ROOT}/plugins/eden/server/eden_mcp.py"],
+      "env": {
+        "EDEN_API_KEY": "${EDEN_API_KEY}",
+        "EDEN_BASE_URL": "${EDEN_BASE_URL}"
+      },
+      "variables": [
+        {
+          "name": "EDEN_API_KEY",
+          "title": "Eden API key",
+          "description": "A key from API keys in the Eden app (starts with edk_). Shown once when you make it. No key yet? Skip this and ask your agent to call sign_up."
+        },
+        {
+          "name": "EDEN_BASE_URL",
+          "title": "Eden address",
+          "description": "Where Eden runs. Use https://eden.fatelabs.ca (hosted), or http://127.0.0.1:8787 for Eden on this machine."
+        }
+      ]
+    }
+  }
+}

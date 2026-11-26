@@ -1,0 +1,43 @@
+Fate Labs Plugin License
+
+Copyright (c) 2026 Honour Systems Inc., doing business as Fate Labs. All rights reserved.
+
+1. What you may do. If you have, or are creating, an account with Fate Labs, you may download,
+   install and run this software, unmodified, only to connect a coding agent or other client to
+   Fate Labs' services (including Eden and Estelle), and only while you comply with the terms of
+   service for those services. You may change configuration files only to the extent the
+   documentation tells you to (for example, to set your API key or the service address).
+
+2. What you may not do. You may not, and may not let anyone else:
+   (a) copy, modify, translate or create derivative works of this software, except as allowed in
+       section 1;
+   (b) distribute, sublicense, sell, rent, lend, host or otherwise make this software or any part
+       of it available to anyone else, other than by pointing them to Fate Labs' official
+       repository or listing;
+   (c) use this software, or any part of it, with any service other than Fate Labs' services, or
+       to build, train, benchmark or improve a product or service that competes with them;
+   (d) remove or change any notice of ownership, license or attribution; or
+   (e) get around any limit on access or usage in this software or in Fate Labs' services.
+
+3. Names and logos. This license gives no right to use the names "Fate Labs", "Eden", "Estelle",
+   "Honour Systems", or any Fate Labs logo or mark, except to accurately say that you use Fate
+   Labs' services.
+
+4. Ownership. Fate Labs and its licensors own this software and all rights in it. Everything not
+   expressly granted here is reserved. Feedback you send may be used by Fate Labs without
+   obligation to you.
+
+5. Ending. Your rights under this license end automatically if you break it, and when your Fate
+   Labs account ends. When they end, you must stop using and delete this software.
+
+6. No warranty. THIS SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT.
+
+7. Limit of liability. TO THE EXTENT THE LAW ALLOWS, FATE LABS IS NOT LIABLE FOR ANY INDIRECT,
+   INCIDENTAL, SPECIAL, CONSEQUENTIAL OR PUNITIVE DAMAGES, OR LOST PROFITS OR DATA, ARISING FROM
+   THIS SOFTWARE, AND ITS TOTAL LIABILITY IS LIMITED TO CAD 100.
+
+8. Law. The laws of the Province of Ontario and the federal laws of Canada that apply there govern
+   this license.
+
+Questions: https://fatelabs.ca
