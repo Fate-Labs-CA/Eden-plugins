@@ -1,6 +1,6 @@
 # Eden plugins
 
-Let Estelle, Claude Code, Codex, Kimi Code, Grok Build, Pi, OpenCode, Cursor or any MCP client drive Eden: start a build, follow it, answer its decisions, read its traces, compare checkpoints and test a model.
+Let Estelle, Claude Code, Codex, Kimi Code, Grok Build, Pi, OpenCode, Cursor, Gemini CLI, Antigravity or any MCP client drive Eden: start a build, follow it, answer its decisions, read its traces, compare checkpoints and test a model.
 
 This repo is private and holds client code only. It talks to Eden over Eden's API. There's one server file, Python 3.9 or newer, with nothing to install.
 
@@ -19,6 +19,8 @@ Estelle is the founder's coding platform. It installs into the same hosts as Ede
 | Pi | [install](https://github.com/Fate-Labs-CA/estelle-plugins/blob/main/docs/install/pi.md) | [below](#pi) |
 | OpenCode | [install](https://github.com/Fate-Labs-CA/estelle-plugins/blob/main/docs/install/opencode.md) | [below](#opencode) |
 | Cursor | [install](https://github.com/Fate-Labs-CA/estelle-plugins/blob/main/docs/install/cursor.md) | [below](#cursor) |
+| Gemini CLI | not yet | [below](#gemini-cli) |
+| Antigravity | not yet | [below](#antigravity) |
 
 To run the open model Eden trained for you inside any of these, see [Use your Eden model in your coding agent](docs/use-your-eden-model.md). It has a config snippet for each harness that can take a custom model.
 
@@ -149,6 +151,33 @@ OpenCode's docs site now shows the servers one level lower, under `mcp.servers`,
 The same `mcpServers` block, in `.cursor/mcp.json` (project) or `~/.cursor/mcp.json` (everywhere).
 
 Setting `EDEN_WEBHOOK_URL` (https, or http on this machine) pings once each time a build needs a person, finishes or stops. `EDEN_APP_URL` is where a person's links point (default `EDEN_BASE_URL`).
+
+## Gemini CLI
+
+Eden ships a Gemini CLI extension. The manifest is `gemini-extension.json` at the root of this repo (that is where Gemini looks), with `GEMINI.md` as the context file and three commands, `/eden:build`, `/eden:status` and `/eden:stop`.
+
+```sh
+gemini extensions install https://github.com/Fate-Labs-CA/Eden-plugins
+```
+
+The install asks for your Eden API key (kept in the system keychain) and Eden's address. Change them later with `gemini extensions config eden`. Gemini doesn't hand an extension your whole shell environment: only the two values the extension declares reach the server. Restart Gemini CLI after installing, then run `/extensions list`. While this repo is private, clone it and install the folder: `gemini extensions install /path/to/Eden-plugins`. Update with `gemini extensions update eden`.
+
+Without the extension, add the server to `~/.gemini/settings.json` under `mcpServers` with the block shown under "Any other MCP client".
+
+## Antigravity
+
+Antigravity (Google's agent IDE and `agy` CLI) loads plugins. Eden's is at the root of this repo: `.antigravity-plugin/plugin.json`, `mcp_config.json` (the server), `skills/eden` and `rules/AGENTS.md` (always on).
+
+```sh
+agy plugin install https://github.com/Fate-Labs-CA/Eden-plugins
+agy plugin list
+```
+
+The plugin declares `EDEN_API_KEY` and `EDEN_BASE_URL` as variables, so it installs disabled until you fill them in, and `agy plugin enable eden` turns it on. While this repo is private, clone it and install the folder: `agy plugin install /path/to/Eden-plugins`. Check it with `agy plugin validate /path/to/Eden-plugins --strict`.
+
+Without the plugin, put the server in `~/.gemini/config/mcp_config.json` (every project) or `.agents/mcp_config.json` (one workspace). It has the same `mcpServers` block, with `command`, `args` and `env`.
+
+Not run on either client: neither Gemini CLI nor `agy` is installed on the machine that wrote these files. The files are checked against Google's documented formats by `tests/test_gemini_antigravity.py`, and each client's own validator runs there when it is installed.
 
 ## Tools
 

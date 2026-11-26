@@ -1,0 +1,4 @@
+description = "Stop an Eden build's running job (it can be resumed)."
+prompt = """
+Use the Eden MCP tools to cancel_build for the Eden build {{args}}. Confirm with the person first if more than one build is running. Then report its new state and say that resume_build picks it up again.
+"""

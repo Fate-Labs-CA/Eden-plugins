@@ -356,7 +356,9 @@ class Boundary(unittest.TestCase):
 
     def test_no_factory_code_recipes_catalogs_or_secrets(self):
         tracked = subprocess.run(['git', 'ls-files', '--cached', '--others', '--exclude-standard'], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split('\n')
-        allowed = ('.agents/', '.claude-plugin/', '.grok-plugin/', 'plugins/eden/', 'docs/', 'tests/', 'README.md', 'package.json', '.gitignore')
+        allowed = ('.agents/', '.claude-plugin/', '.grok-plugin/', 'plugins/eden/', 'docs/', 'tests/', 'README.md', 'package.json', '.gitignore',
+                   # the Gemini CLI extension and the Antigravity plugin sit at the repo root, where those hosts look for them
+                   '.antigravity-plugin/', 'assets/', 'commands/', 'rules/', 'skills/', 'GEMINI.md', 'gemini-extension.json', 'mcp_config.json')
         for name in filter(None, tracked):
             self.assertTrue(name.startswith(allowed), name)
             text = (ROOT / name).read_text(errors='replace')

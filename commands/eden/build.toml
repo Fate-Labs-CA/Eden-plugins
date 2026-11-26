@@ -1,0 +1,8 @@
+description = "Start an Eden build from a sentence and follow it."
+prompt = """
+Use the Eden MCP tools to build a model for this request, in the person's own words:
+
+{{args}}
+
+Call start_build, then wait_for_build until it stops running. Read build_status and legal_next before every move. Stop and tell the person when a step is theirs (approving spend above their cap, accepting terms, promote).
+"""

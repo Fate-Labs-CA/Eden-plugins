@@ -1,0 +1,30 @@
+{
+  "name": "eden",
+  "version": "0.1.0",
+  "description": "Build, follow and test private models with Eden from Gemini CLI. Promote stays a person's click in the Eden app.",
+  "contextFileName": "GEMINI.md",
+  "mcpServers": {
+    "eden": {
+      "command": "python3",
+      "args": ["${extensionPath}${/}plugins${/}eden${/}server${/}eden_mcp.py"],
+      "env": {
+        "EDEN_API_KEY": "$EDEN_API_KEY",
+        "EDEN_BASE_URL": "$EDEN_BASE_URL"
+      }
+    }
+  },
+  "settings": [
+    {
+      "name": "Eden API key",
+      "description": "A key from API keys in the Eden app (starts with edk_). Shown once when you make it.",
+      "envVar": "EDEN_API_KEY",
+      "sensitive": true
+    },
+    {
+      "name": "Eden address",
+      "description": "Where Eden runs. Leave empty for http://127.0.0.1:8787 (Eden on this machine).",
+      "envVar": "EDEN_BASE_URL",
+      "sensitive": false
+    }
+  ]
+}
