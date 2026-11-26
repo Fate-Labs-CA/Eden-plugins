@@ -353,9 +353,11 @@ class Tools:
             state = self._job(job['id'])
         return state
 
-    def start_build(self, prompt: str, accept_terms: bool = False, request_key: str | None = None, **options: Any) -> dict:
+    def start_build(self, prompt: str, accept_terms: bool | None = None, request_key: str | None = None, **options: Any) -> dict:
+        # terms_accepted is sent only when the caller chose; left out, the organization's standing consent (Eden Settings) applies, and Eden keeps an
+        # explicit false as a no.
         body = {'request_key': _key(request_key), 'surface': 'AGENT', 'pre_approved': False, 'approved_by': AGENT_ACTOR,
-                'request': {'prompt': prompt, 'terms_accepted': accept_terms, **options}}
+                'request': {'prompt': prompt, **({'terms_accepted': accept_terms} if accept_terms is not None else {}), **options}}
         build = self.api.call('POST', f'{self.api.project}/build-orders', body)['order']['id']
         self._watch(build)
         return self._build(build)
@@ -507,7 +509,7 @@ def _tool(description: str, properties: dict | None = None, required: tuple = ()
 TOOLS = {
     'start_build': _tool('Start a build from one sentence. Eden finds data with clear rights, picks the smallest model that can pass and makes an offer. Nothing trains until the offer is approved.', {
         'prompt': {'type': 'string', 'minLength': 1, 'description': 'What the model should do, in one sentence.'},
-        'accept_terms': {'type': 'boolean', 'description': "True only if the person agreed that Eden's worker may read this request and to the base model's license."},
+        'accept_terms': {'type': 'boolean', 'description': "True only if the person agreed that Eden's worker may read this request and to the base model's license. Leave it out to use the organization's standing consent from Eden Settings."},
         'model': {'type': 'string', 'description': 'Force a model from list_models. By default the ladder chooses.'},
         'source': {'type': 'object', 'description': 'A known public data source, such as {"kind": "abcd"}. By default Eden scouts.'},
         'train_rows': {'type': 'integer', 'minimum': 1}, 'seed': {'type': 'integer', 'minimum': 0},
