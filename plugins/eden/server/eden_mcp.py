@@ -9,7 +9,8 @@ There is no promote tool, on purpose. Promote is a person's click in the Eden ap
 other way. An agent's answers are recorded as an agent's, never as a person's. Nor is there a tool that opens a
 pull request: request_pr hands back a link for a person's click and the change for the agent to make itself.
 
-Settings (environment): EDEN_API_KEY, EDEN_BASE_URL (default http://127.0.0.1:8787), EDEN_APP_URL (where a person's
+Settings (environment): EDEN_API_KEY, EDEN_BASE_URL (default https://eden.fatelabs.ca, the hosted Eden; use
+http://127.0.0.1:8787 for Eden on this machine), EDEN_APP_URL (where a person's
 links point, default EDEN_BASE_URL), EDEN_WEBHOOK_URL (optional ping, https or http on this machine) and
 EDEN_MCP_POLL_SECONDS (how often the pinger looks, default 15).
 """
@@ -33,7 +34,7 @@ import uuid
 
 PROTOCOL_VERSIONS = ('2025-06-18', '2025-03-26', '2024-11-05')
 SERVER_INFO = {'name': 'eden', 'version': '0.1.0'}
-DEFAULT_URL = 'http://127.0.0.1:8787'
+DEFAULT_URL = 'https://eden.fatelabs.ca'
 AGENT_ACTOR = 'test_agent'
 MAX_WAIT_SECONDS = 55
 RETRY_STATUS = {429, 500, 502, 503, 504}

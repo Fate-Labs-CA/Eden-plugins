@@ -5,10 +5,16 @@ Antigravity: https://antigravity.google/docs/build-plugins (plugin.json, mcp_con
 Neither CLI is needed. If one is installed, its own validator also runs.
 """
 import json
+import socket
+import urllib.request
 from pathlib import Path
 import re
 import shutil
 import subprocess
+try:
+    import jsonschema
+except ImportError:
+    jsonschema = None
 try:
     import tomllib  # Python 3.11 and later
 except ImportError:
@@ -115,6 +121,63 @@ class Antigravity(unittest.TestCase):
     def test_agy_validates_it(self):
         out = subprocess.run(['agy', 'plugin', 'validate', str(ROOT), '--strict'], capture_output=True, text=True, timeout=60)
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+
+
+class Branding(unittest.TestCase):
+    """The name a host shows is "Fate Labs Eden"; the machine id stays `eden` so installs and /eden:* commands keep working."""
+
+    def test_display_name_and_machine_id(self):
+        self.assertEqual(load(ROOT / '.antigravity-plugin' / 'plugin.json')['displayName'], 'Fate Labs Eden')
+        self.assertEqual(load(ROOT / '.antigravity-plugin' / 'plugin.json')['name'], 'eden')
+        self.assertEqual(load(ROOT / 'gemini-extension.json')['name'], 'eden')
+        self.assertTrue(load(ROOT / 'gemini-extension.json')['description'].startswith('Fate Labs Eden'))
+        self.assertTrue((ROOT / 'README.md').read_text().startswith('# Fate Labs Eden'))
+
+    def test_logo_is_the_fate_labs_mark(self):
+        svg = (ROOT / 'assets' / 'logo.svg').read_text()
+        self.assertIn('<title>Fate Labs</title>', svg)
+        png = (ROOT / 'assets' / 'logo.png').read_bytes()
+        self.assertEqual(png[:8], b'\x89PNG\r\n\x1a\n')
+        self.assertEqual(int.from_bytes(png[16:20], 'big'), 512)
+        self.assertEqual(int.from_bytes(png[20:24], 'big'), 512)
+
+    def test_default_is_the_hosted_eden_everywhere(self):
+        self.assertIn("DEFAULT_URL = 'https://eden.fatelabs.ca'", SERVER.read_text())
+        for path in ('plugins/eden/.mcp.json', 'plugins/eden/.grok-mcp.json', 'plugins/eden/.codex-mcp.json', 'plugins/eden/pi/eden-extension.mjs'):
+            text = (ROOT / path).read_text()
+            self.assertNotIn('127.0.0.1', text, path)
+        self.assertNotIn('is private', (ROOT / 'README.md').read_text())
+        self.assertNotIn("founder's", (ROOT / 'README.md').read_text())
+
+    def test_no_key_starts_cleanly_and_refuses(self):
+        env = {'PATH': '/usr/bin:/bin', 'EDEN_BASE_URL': 'https://eden.fatelabs.ca'}
+        lines = [json.dumps({'jsonrpc': '2.0', 'id': 1, 'method': 'initialize', 'params': {'protocolVersion': '2024-11-05', 'capabilities': {}, 'clientInfo': {'name': 't', 'version': '0'}}}),
+                 json.dumps({'jsonrpc': '2.0', 'method': 'notifications/initialized'}),
+                 json.dumps({'jsonrpc': '2.0', 'id': 2, 'method': 'tools/list'}),
+                 json.dumps({'jsonrpc': '2.0', 'id': 3, 'method': 'tools/call', 'params': {'name': 'list_builds', 'arguments': {}}})]
+        out = subprocess.run(['python3', str(SERVER)], input='\n'.join(lines) + '\n', capture_output=True, text=True, timeout=30, env=env)
+        replies = {json.loads(l)['id']: json.loads(l) for l in out.stdout.splitlines() if l.strip()}
+        self.assertGreater(len(replies[2]['result']['tools']), 10)
+        self.assertTrue(replies[3]['result']['isError'])
+        self.assertIn('no_api_key', json.dumps(replies[3]))
+
+
+class AntigravitySchema(unittest.TestCase):
+    URL = 'https://antigravity.google/schemas/v1/plugin.json'
+
+    @unittest.skipIf(jsonschema is None, 'needs the jsonschema package (pip install jsonschema)')
+    def test_plugin_json_matches_antigravitys_published_schema(self):
+        try:
+            with urllib.request.urlopen(self.URL, timeout=20) as reply:
+                schema = json.load(reply)
+        except (OSError, socket.timeout) as error:
+            self.skipTest('could not fetch %s: %s' % (self.URL, error))
+        manifest = load(ROOT / '.antigravity-plugin' / 'plugin.json')
+        self.assertEqual(manifest['$schema'], self.URL)
+        jsonschema.Draft202012Validator.check_schema(schema)
+        errors = sorted(jsonschema.Draft202012Validator(schema).iter_errors(manifest), key=str)
+        self.assertEqual(errors, [])
+        self.assertTrue((ROOT / manifest['logo']).is_file())
 
 
 class ServerHasTheTool(unittest.TestCase):

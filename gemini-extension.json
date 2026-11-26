@@ -1,7 +1,7 @@
 {
   "name": "eden",
   "version": "0.1.0",
-  "description": "Build, follow and test private models with Eden from Gemini CLI. Promote stays a person's click in the Eden app.",
+  "description": "Fate Labs Eden: build, follow and test private models with Eden from Gemini CLI. Promote stays a person's click in the Eden app.",
   "contextFileName": "GEMINI.md",
   "mcpServers": {
     "eden": {
@@ -22,7 +22,7 @@
     },
     {
       "name": "Eden address",
-      "description": "Where Eden runs. Leave empty for http://127.0.0.1:8787 (Eden on this machine).",
+      "description": "Where Eden runs. Leave empty for the hosted Eden, https://eden.fatelabs.ca. For Eden on this machine, use http://127.0.0.1:8787.",
       "envVar": "EDEN_BASE_URL",
       "sensitive": false
     }

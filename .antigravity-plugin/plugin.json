@@ -1,7 +1,7 @@
 {
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "eden",
-  "displayName": "Eden",
+  "displayName": "Fate Labs Eden",
   "version": "0.1.0",
   "description": "Build, follow and test private models with Eden from Antigravity. Promote stays a person's click in the Eden app.",
   "logo": "assets/logo.svg",

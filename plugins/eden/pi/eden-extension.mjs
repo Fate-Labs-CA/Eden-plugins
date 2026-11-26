@@ -11,7 +11,7 @@ export function edenServer(env = process.env) {
   return {
     command: 'python3',
     args: [SERVER_FILE],
-    env: { EDEN_API_KEY: '${EDEN_API_KEY}', EDEN_BASE_URL: env.EDEN_BASE_URL || 'http://127.0.0.1:8787' },
+    env: { EDEN_API_KEY: '${EDEN_API_KEY}', EDEN_BASE_URL: env.EDEN_BASE_URL || 'https://eden.fatelabs.ca' },
     description: 'Eden: start a build, follow it, answer its decisions, read its traces and test the model it made',
     exposure: 'deferred',
   };

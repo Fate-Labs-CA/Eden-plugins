@@ -1,14 +1,14 @@
-# Eden plugins
+# Fate Labs Eden plugins
 
 Let Estelle, Claude Code, Codex, Kimi Code, Grok Build, Pi, OpenCode, Cursor, Gemini CLI, Antigravity or any MCP client drive Eden: start a build, follow it, answer its decisions, read its traces, compare checkpoints and test a model.
 
-This repo is private and holds client code only. It talks to Eden over Eden's API. There's one server file, Python 3.9 or newer, with nothing to install.
+This repo holds client code only. It talks to Eden over Eden's API, by default the hosted Eden at https://eden.fatelabs.ca. There's one server file, Python 3.9 or newer, with nothing to install.
 
 **Promote stays a person's click in the Eden app.** There's no tool for it, and Eden refuses every other way. An agent's answers are recorded as an agent's, never as a person's.
 
 ## Estelle first
 
-Estelle is the founder's coding platform. It installs into the same hosts as Eden and has no model of its own, so Eden works beside it in each one: install Estelle for your host from [Estelle's install pages](https://github.com/Fate-Labs-CA/estelle-plugins/tree/main/docs/install), then add Eden from the section for that host below. Hosts, in order:
+Estelle is Fate Labs' coding platform. It installs into the same hosts as Eden and has no model of its own, so Eden works beside it in each one: install Estelle for your host from [Estelle's install pages](https://github.com/Fate-Labs-CA/estelle-plugins/tree/main/docs/install), then add Eden from the section for that host below. Hosts, in order:
 
 | Host | Estelle | Eden |
 |---|---|---|
@@ -30,7 +30,8 @@ Open **API keys** in Eden and make one, or run `eden keys create --project PROJE
 
 ```sh
 export EDEN_API_KEY=edk_...
-export EDEN_BASE_URL=http://127.0.0.1:8787   # the default: Eden on this machine
+# optional: the default is the hosted Eden, https://eden.fatelabs.ca
+# for Eden on this machine: export EDEN_BASE_URL=http://127.0.0.1:8787
 ```
 
 Never put a key in a prompt or a tool argument. The server reads it from its environment, so a model never sees it.
@@ -64,7 +65,7 @@ In Kimi Code's interactive screen:
 /reload
 ```
 
-While this repo is private, clone it and install the folder instead: `/plugins install /path/to/Eden-plugins/plugins/eden`. Kimi starts the server with its own environment, so `EDEN_API_KEY` and `EDEN_BASE_URL` come from the shell that starts Kimi. Don't use `kimi -p '/plugins ...'`: `-p` sends a prompt to the model, it doesn't run the command.
+To install from a clone instead: `/plugins install /path/to/Eden-plugins/plugins/eden`. Kimi starts the server with its own environment, so `EDEN_API_KEY` and `EDEN_BASE_URL` come from the shell that starts Kimi. Don't use `kimi -p '/plugins ...'`: `-p` sends a prompt to the model, it doesn't run the command.
 
 ## Any other MCP client
 
@@ -76,11 +77,13 @@ Clone this repo, then point the client at the server. It speaks MCP over stdin a
     "eden": {
       "command": "python3",
       "args": ["/path/to/Eden-plugins/plugins/eden/server/eden_mcp.py"],
-      "env": { "EDEN_API_KEY": "edk_...", "EDEN_BASE_URL": "http://127.0.0.1:8787" }
+      "env": { "EDEN_API_KEY": "edk_...", "EDEN_BASE_URL": "https://eden.fatelabs.ca" }
     }
   }
 }
 ```
+
+(`EDEN_BASE_URL` is optional: the server defaults to the hosted Eden. Use `http://127.0.0.1:8787` for Eden on this machine.)
 
 To teach the agent the workflow too, give it [`plugins/eden/skills/eden/SKILL.md`](plugins/eden/skills/eden/SKILL.md).
 
@@ -96,19 +99,19 @@ grok plugin enable eden
 grok mcp doctor eden
 ```
 
-While this repo is private, clone it and use `grok plugin marketplace add /path/to/Eden-plugins`, then `grok plugin install eden --trust`. Grok expands `${EDEN_API_KEY}` and `${EDEN_BASE_URL}` from the shell it starts in.
+To use a clone instead, run `grok plugin marketplace add /path/to/Eden-plugins`, then `grok plugin install eden --trust`. Grok expands `${EDEN_API_KEY}` and `${EDEN_BASE_URL}` from the shell it starts in.
 
 Without the plugin, add the server by hand. xAI's docs show this, and `grok mcp add` writes the same thing:
 
 ```sh
-grok mcp add eden -e EDEN_BASE_URL=http://127.0.0.1:8787 -e 'EDEN_API_KEY=${EDEN_API_KEY}' -- python3 /path/to/Eden-plugins/plugins/eden/server/eden_mcp.py
+grok mcp add eden -e EDEN_BASE_URL=https://eden.fatelabs.ca -e 'EDEN_API_KEY=${EDEN_API_KEY}' -- python3 /path/to/Eden-plugins/plugins/eden/server/eden_mcp.py
 ```
 
 ```toml
 [mcp_servers.eden]
 command = "python3"
 args = ["/path/to/Eden-plugins/plugins/eden/server/eden_mcp.py"]
-env = { EDEN_BASE_URL = "http://127.0.0.1:8787", EDEN_API_KEY = "${EDEN_API_KEY}" }
+env = { EDEN_BASE_URL = "https://eden.fatelabs.ca", EDEN_API_KEY = "${EDEN_API_KEY}" }
 ```
 
 ## Pi
@@ -119,9 +122,9 @@ Pi 1.5 and later (`@earendil-works/pi-coding-agent`) has MCP built in. Eden ship
 pi install git:github.com/Fate-Labs-CA/Eden-plugins
 ```
 
-While this repo is private, clone it and run `pi install /path/to/Eden-plugins/plugins/eden`. Run on Pi 1.5.2: `pi -e plugins/eden/pi/eden-extension.mjs --mode rpc` reports `eden: connected, 23 tools`. Pi starts the server with its own environment, so `EDEN_API_KEY` and `EDEN_BASE_URL` come from the shell that starts Pi. Run `/mcp` to check.
+To install from a clone instead, run `pi install /path/to/Eden-plugins/plugins/eden`. Run on Pi 1.5.2: `pi -e plugins/eden/pi/eden-extension.mjs --mode rpc` reports `eden: connected, 23 tools`. Pi starts the server with its own environment, so `EDEN_API_KEY` and `EDEN_BASE_URL` come from the shell that starts Pi. Run `/mcp` to check.
 
-Without the package: `pi mcp add eden --env EDEN_BASE_URL=http://127.0.0.1:8787 --env 'EDEN_API_KEY=${EDEN_API_KEY}' -- python3 /path/to/Eden-plugins/plugins/eden/server/eden_mcp.py`, then `pi mcp list`. That writes `~/.pi/agent/mcp.json`, which has the standard `mcpServers` block.
+Without the package: `pi mcp add eden --env EDEN_BASE_URL=https://eden.fatelabs.ca --env 'EDEN_API_KEY=${EDEN_API_KEY}' -- python3 /path/to/Eden-plugins/plugins/eden/server/eden_mcp.py`, then `pi mcp list`. That writes `~/.pi/agent/mcp.json`, which has the standard `mcpServers` block.
 
 ## Kimi Code, by MCP config
 
@@ -138,7 +141,7 @@ In `opencode.json`, the released OpenCode (1.19.6 types: `McpLocalConfig`) takes
     "eden": {
       "type": "local",
       "command": ["python3", "/path/to/Eden-plugins/plugins/eden/server/eden_mcp.py"],
-      "environment": { "EDEN_API_KEY": "{env:EDEN_API_KEY}", "EDEN_BASE_URL": "http://127.0.0.1:8787" }
+      "environment": { "EDEN_API_KEY": "{env:EDEN_API_KEY}", "EDEN_BASE_URL": "https://eden.fatelabs.ca" }
     }
   }
 }
@@ -160,7 +163,7 @@ Eden ships a Gemini CLI extension. The manifest is `gemini-extension.json` at th
 gemini extensions install https://github.com/Fate-Labs-CA/Eden-plugins
 ```
 
-The install asks for your Eden API key (kept in the system keychain) and Eden's address. Change them later with `gemini extensions config eden`. Gemini doesn't hand an extension your whole shell environment: only the two values the extension declares reach the server. Restart Gemini CLI after installing, then run `/extensions list`. While this repo is private, clone it and install the folder: `gemini extensions install /path/to/Eden-plugins`. Update with `gemini extensions update eden`.
+The install asks for your Eden API key (kept in the system keychain) and Eden's address (leave it empty for the hosted Eden, or use `http://127.0.0.1:8787` for Eden on this machine). Change them later with `gemini extensions config eden`. Gemini doesn't hand an extension your whole shell environment: only the two values the extension declares reach the server. Restart Gemini CLI after installing, then run `/extensions list`. To install from a clone instead: `gemini extensions install /path/to/Eden-plugins`. Update with `gemini extensions update eden`.
 
 Without the extension, add the server to `~/.gemini/settings.json` under `mcpServers` with the block shown under "Any other MCP client".
 
@@ -173,11 +176,11 @@ agy plugin install https://github.com/Fate-Labs-CA/Eden-plugins
 agy plugin list
 ```
 
-The plugin declares `EDEN_API_KEY` and `EDEN_BASE_URL` as variables, so it installs disabled until you fill them in, and `agy plugin enable eden` turns it on. While this repo is private, clone it and install the folder: `agy plugin install /path/to/Eden-plugins`. Check it with `agy plugin validate /path/to/Eden-plugins --strict`.
+The plugin declares `EDEN_API_KEY` and `EDEN_BASE_URL` as variables, so it installs disabled until you fill them in, and `agy plugin enable eden` turns it on. To install from a clone instead: `agy plugin install /path/to/Eden-plugins`. Check it with `agy plugin validate /path/to/Eden-plugins --strict`.
 
 Without the plugin, put the server in `~/.gemini/config/mcp_config.json` (every project) or `.agents/mcp_config.json` (one workspace). It has the same `mcpServers` block, with `command`, `args` and `env`.
 
-Not run on either client: neither Gemini CLI nor `agy` is installed on the machine that wrote these files. The files are checked against Google's documented formats by `tests/test_gemini_antigravity.py`, and each client's own validator runs there when it is installed.
+Checked: Gemini CLI's own `gemini extensions validate` passes, `gemini extensions link` installs it and `gemini mcp list` shows the `eden` server Connected. `.antigravity-plugin/plugin.json` is checked against Antigravity's published schema (https://antigravity.google/schemas/v1/plugin.json) by `tests/test_gemini_antigravity.py`. `agy` itself isn't run here.
 
 ## Tools
 

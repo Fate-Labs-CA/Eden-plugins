@@ -16,7 +16,7 @@
         {
           "name": "EDEN_BASE_URL",
           "title": "Eden address",
-          "description": "Where Eden runs, for example http://127.0.0.1:8787 (Eden on this machine)."
+          "description": "Where Eden runs. Use https://eden.fatelabs.ca (hosted), or http://127.0.0.1:8787 for Eden on this machine."
         }
       ]
     }
