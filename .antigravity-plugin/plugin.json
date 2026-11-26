@@ -10,8 +10,16 @@
     "Where is my Eden build, and what is it waiting for?",
     "Stop my running Eden build"
   ],
-  "author": { "name": "Fate Labs", "url": "https://fatelabs.ca" },
+  "author": {
+    "name": "Fate Labs",
+    "url": "https://fatelabs.ca"
+  },
   "homepage": "https://eden.fatelabs.ca",
   "repository": "https://github.com/Fate-Labs-CA/Eden-plugins",
-  "keywords": ["eden", "mcp", "model-training"]
+  "keywords": [
+    "eden",
+    "mcp",
+    "model-training"
+  ],
+  "license": "SEE LICENSE IN LICENSE"
 }

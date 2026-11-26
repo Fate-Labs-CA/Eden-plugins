@@ -210,3 +210,9 @@ python3 -m unittest discover -s tests
 ```
 
 `tests/test_server.py` runs the real server process against a stand-in for Eden's API. `tests/test_install.py` runs the install steps above from a local clone in throwaway config folders, and has Claude Code, Codex and Kimi Code report their own connection to the server. Kimi's install runs through its own local server, the one behind its web UI, which is what `/plugins install` calls. The main Eden repo runs this same server against the real factory.
+
+## License
+
+Source available for use with Fate Labs' services only (Eden and Estelle). You may install and run these plugins, unchanged, to connect your coding agent to Fate Labs. No copying, redistribution, resale or use with other services, and no right to the Fate Labs, Eden or Estelle names or logos. See [LICENSE](LICENSE).
+
+Copyright (c) 2026 Honour Systems Inc., doing business as Fate Labs.
