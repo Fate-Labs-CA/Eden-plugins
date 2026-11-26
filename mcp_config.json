@@ -11,7 +11,7 @@
         {
           "name": "EDEN_API_KEY",
           "title": "Eden API key",
-          "description": "A key from API keys in the Eden app (starts with edk_). Shown once when you make it."
+          "description": "A key from API keys in the Eden app (starts with edk_). Shown once when you make it. No key yet? Skip this and ask your agent to call sign_up."
         },
         {
           "name": "EDEN_BASE_URL",
