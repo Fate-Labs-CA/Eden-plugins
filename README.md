@@ -1,6 +1,6 @@
 # Eden plugins
 
-Let Estelle, Claude Code, Codex, Kimi Code, Grok Build, Pi, OpenCode, Cursor or any MCP client drive Eden: start a build, follow it, answer its decisions, read its traces, compare checkpoints and test a model.
+Let Estelle, Claude Code, Codex, Kimi Code, Grok Build, DeepSeek Harness (`dsh`), Cursor, OpenCode, Pi, Qwen Code, Gemini CLI, Google Antigravity (IDE and `agy` CLI), Hermes Agent, mini-swe-agent, OpenClaw, fx (Vercel), or any MCP client drive Eden: start a build, follow it, answer its decisions, read its traces, compare checkpoints and test a model.
 
 This repo is private and holds client code only. It talks to Eden over Eden's API. There's one server file, Python 3.9 or newer, with nothing to install.
 
@@ -8,7 +8,7 @@ This repo is private and holds client code only. It talks to Eden over Eden's AP
 
 ## Estelle first
 
-Estelle is the founder's coding platform. It installs into the same hosts as Eden and has no model of its own, so Eden works beside it in each one: install Estelle for your host from [Estelle's install pages](https://github.com/Fate-Labs-CA/estelle-plugins/tree/main/docs/install), then add Eden from the section for that host below. Hosts, in order:
+Estelle is the founder's coding platform. It installs into the same 16 hosts as Eden and has no model of its own, so Eden works beside it in each one: install Estelle for your host from [Estelle's install pages](https://github.com/Fate-Labs-CA/estelle-plugins/tree/main/docs/install), then add Eden from the section for that host below. Hosts, in order:
 
 | Host | Estelle | Eden |
 |---|---|---|
@@ -16,9 +16,17 @@ Estelle is the founder's coding platform. It installs into the same hosts as Ede
 | Codex | [install](https://github.com/Fate-Labs-CA/estelle-plugins/blob/main/docs/install/codex.md) | [below](#codex) |
 | Kimi Code | [install](https://github.com/Fate-Labs-CA/estelle-plugins/blob/main/docs/install/kimi.md) | [below](#kimi-code) |
 | Grok Build | [install](https://github.com/Fate-Labs-CA/estelle-plugins/blob/main/docs/install/grok.md) | [below](#grok-build) |
-| Pi | [install](https://github.com/Fate-Labs-CA/estelle-plugins/blob/main/docs/install/pi.md) | [below](#pi) |
-| OpenCode | [install](https://github.com/Fate-Labs-CA/estelle-plugins/blob/main/docs/install/opencode.md) | [below](#opencode) |
+| DeepSeek Harness (`dsh`) | [install](https://github.com/Fate-Labs-CA/estelle-plugins/blob/main/docs/install/dsh.md) | [below](#deepseek-harness-dsh) |
 | Cursor | [install](https://github.com/Fate-Labs-CA/estelle-plugins/blob/main/docs/install/cursor.md) | [below](#cursor) |
+| OpenCode | [install](https://github.com/Fate-Labs-CA/estelle-plugins/blob/main/docs/install/opencode.md) | [below](#opencode) |
+| Pi | [install](https://github.com/Fate-Labs-CA/estelle-plugins/blob/main/docs/install/pi.md) | [below](#pi) |
+| Qwen Code | [install](https://github.com/Fate-Labs-CA/estelle-plugins/blob/main/docs/install/qwen.md) | [below](#qwen-code) |
+| Gemini CLI | [install](https://github.com/Fate-Labs-CA/estelle-plugins/blob/main/docs/install/gemini.md) | [below](#gemini-cli) |
+| Google Antigravity (IDE and `agy` CLI) | [install](https://github.com/Fate-Labs-CA/estelle-plugins/blob/main/docs/install/antigravity.md) | [below](#google-antigravity-ide-and-agy-cli) |
+| Hermes Agent | [install](https://github.com/Fate-Labs-CA/estelle-plugins/blob/main/docs/install/hermes.md) | [below](#hermes-agent) |
+| mini-swe-agent (MCP tools through bash) | [install](https://github.com/Fate-Labs-CA/estelle-plugins/blob/main/docs/install/mini-swe-agent.md) | [below](#mini-swe-agent) |
+| OpenClaw (native plugin or skills bundle) | [install](https://github.com/Fate-Labs-CA/estelle-plugins/blob/main/docs/install/openclaw-native.md) | [below](#openclaw) |
+| fx (Vercel — skills and MCP) | [install](https://github.com/Fate-Labs-CA/estelle-plugins/blob/main/docs/install/fx.md) | [below](#fx-vercel) |
 
 To run the open model Eden trained for you inside any of these, see [Use your Eden model in your coding agent](docs/use-your-eden-model.md). It has a config snippet for each harness that can take a custom model.
 
@@ -146,7 +154,63 @@ OpenCode's docs site now shows the servers one level lower, under `mcp.servers`,
 
 ## Cursor
 
-The same `mcpServers` block, in `.cursor/mcp.json` (project) or `~/.cursor/mcp.json` (everywhere).
+Marketplace at `.cursor-plugin/marketplace.json` and plugin at `plugins/cursor/` (skill + `mcp.json`), or add the `mcpServers` block directly in `.cursor/mcp.json` or `~/.cursor/mcp.json`.
+
+## Google Antigravity (IDE and `agy` CLI)
+
+Package: `plugins/antigravity` (`plugin.json`, `mcp_config.json`, `rules/AGENTS.md`, `skills/eden/SKILL.md`, and bundled `server/eden_mcp.py`). Validated with `agy plugin validate --strict`:
+
+```sh
+agy plugin install ./Eden-plugins/plugins/antigravity
+agy plugin validate --strict ./Eden-plugins/plugins/antigravity
+```
+
+Export `EDEN_API_KEY` and `EDEN_BASE_URL` in your shell before starting `agy` or the Antigravity IDE.
+
+## Gemini CLI
+
+Package: root `gemini-extension.json` (and self-contained `plugins/gemini/`):
+
+```sh
+gemini extensions install https://github.com/Fate-Labs-CA/Eden-plugins
+# or from a local clone:
+gemini extensions install ./Eden-plugins/plugins/gemini
+```
+
+## Qwen Code
+
+Package: `plugins/qwen/` (`qwen-extension.json`, `instructions.md`, `skills/eden/SKILL.md`, and `server/eden_mcp.py`).
+
+## DeepSeek Harness (`dsh`)
+
+Package: `plugins/dsh/` (`package.json`, `cordis.patch.yml` disabling harness telemetry, `eden-dsh-plugin.mjs`, and `server/eden_mcp.py`):
+
+```sh
+dsh plugin --profile web add "file:$PWD/Eden-plugins/plugins/dsh"
+```
+
+## Hermes Agent
+
+Package: `plugins/hermes/` (`plugin.yaml`, `__init__.py`, `skills/eden/SKILL.md`, and `server/eden_mcp.py`).
+
+## mini-swe-agent
+
+Package: `plugins/mini-swe-agent/` (`eden.yaml` + zero-dependency bash MCP bridge `eden_cli.py`):
+
+```sh
+export EDEN_PLUGIN_ROOT="$PWD/Eden-plugins/plugins/mini-swe-agent"
+python3 "$EDEN_PLUGIN_ROOT/eden_cli.py" tools
+mini -c mini.yaml -c "$EDEN_PLUGIN_ROOT/eden.yaml" -t "your task"
+```
+
+## OpenClaw
+
+- **Native plugin**: `plugins/openclaw-native/` (`openclaw.plugin.json`, `package.json`, `eden-openclaw.mjs`, `skills/`).
+- **Skills bundle**: `plugins/openclaw/` (`plugin.json`, `instructions.md`, `skills/`).
+
+## fx (Vercel)
+
+Package: `plugins/fx/` (`mcp.json`, `instructions.md`, `skills/eden/SKILL.md`, and `server/eden_mcp.py`).
 
 Setting `EDEN_WEBHOOK_URL` (https, or http on this machine) pings once each time a build needs a person, finishes or stops. `EDEN_APP_URL` is where a person's links point (default `EDEN_BASE_URL`).
 

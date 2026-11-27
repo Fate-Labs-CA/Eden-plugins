@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "eden": {
+      "command": "python3",
+      "args": [
+        "${CURSOR_PLUGIN_ROOT}/server/eden_mcp.py"
+      ],
+      "env": {
+        "EDEN_API_KEY": "${env:EDEN_API_KEY}",
+        "EDEN_BASE_URL": "${env:EDEN_BASE_URL}"
+      }
+    }
+  }
+}

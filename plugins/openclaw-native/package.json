@@ -1,0 +1,33 @@
+{
+  "name": "@fatelabs/openclaw-eden",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Fate Labs Eden native plugin for OpenClaw.",
+  "type": "module",
+  "author": "Fate Labs",
+  "homepage": "https://github.com/Fate-Labs-CA/Eden-plugins#openclaw",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Fate-Labs-CA/Eden-plugins.git",
+    "directory": "plugins/openclaw-native"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "keywords": [
+    "openclaw",
+    "openclaw-plugin",
+    "eden",
+    "mcp"
+  ],
+  "main": "./eden-openclaw.mjs",
+  "openclaw": {
+    "extensions": [
+      "./eden-openclaw.mjs"
+    ]
+  },
+  "exports": {
+    ".": "./eden-openclaw.mjs",
+    "./package.json": "./package.json"
+  }
+}

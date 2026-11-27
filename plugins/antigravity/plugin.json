@@ -1,0 +1,25 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "eden",
+  "displayName": "Fate Labs Eden",
+  "logo": "assets/logo.svg",
+  "version": "0.2.0",
+  "author": {
+    "name": "Fate Labs",
+    "url": "https://fatelabs.ca"
+  },
+  "description": "Build, follow, evaluate, and test private specialized models with Eden from Antigravity IDE and agy CLI.",
+  "homepage": "https://github.com/Fate-Labs-CA/Eden-plugins#google-antigravity-ide-and-agy-cli",
+  "repository": "https://github.com/Fate-Labs-CA/Eden-plugins",
+  "keywords": [
+    "eden",
+    "fine-tuning",
+    "rl",
+    "models",
+    "mcp"
+  ],
+  "suggestedPrompts": [
+    "Start an Eden model build for my task",
+    "Check the status and sealed test proof of my latest Eden build"
+  ]
+}

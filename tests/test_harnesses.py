@@ -119,5 +119,85 @@ class Docs(unittest.TestCase):
         self.assertEqual(re.findall(r'^## (.+)$', text, re.M)[0], 'Estelle')
 
 
+class EstelleParityHarnesses(unittest.TestCase):
+    """Every host harness that Fate-Labs-CA/estelle-plugins ships has a matching Eden package here."""
+
+    def test_antigravity_manifest_rules_skill_and_mcp(self):
+        ag = ROOT / 'plugins' / 'antigravity'
+        manifest = load(ag / 'plugin.json')
+        self.assertEqual(manifest['name'], 'eden')
+        self.assertEqual(manifest['$schema'], 'https://antigravity.google/schemas/v1/plugin.json')
+        self.assertTrue((ag / manifest['logo']).is_file())
+        self.assertTrue((ag / 'rules' / 'AGENTS.md').is_file())
+        self.assertTrue((ag / 'skills' / 'eden' / 'SKILL.md').is_file())
+        self.assertTrue((ag / 'server' / 'eden_mcp.py').is_file())
+        mcp = load(ag / 'mcp_config.json')['mcpServers']
+        self.assertEqual(mcp['eden']['command'], 'python3')
+        self.assertEqual(mcp['eden']['args'], ['${PLUGIN_ROOT}/server/eden_mcp.py'])
+
+    @unittest.skipUnless(shutil.which('agy'), 'agy CLI is not installed on this machine')
+    def test_agy_plugin_validate_strict_passes(self):
+        out = subprocess.run(['agy', 'plugin', 'validate', '--strict', str(ROOT / 'plugins' / 'antigravity')],
+                             capture_output=True, text=True, timeout=60)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+
+    def test_gemini_qwen_kimi_cursor_fx_openclaw_manifests(self):
+        # Gemini CLI (root + plugins/gemini)
+        for path in (ROOT / 'gemini-extension.json', ROOT / 'plugins' / 'gemini' / 'gemini-extension.json'):
+            doc = load(path)
+            self.assertEqual(doc['name'], 'eden')
+            self.assertEqual(doc['mcpServers']['eden']['command'], 'python3')
+        # Qwen Code
+        qwen = load(ROOT / 'plugins' / 'qwen' / 'qwen-extension.json')
+        self.assertEqual(qwen['name'], 'eden')
+        self.assertEqual(qwen['mcpServers']['eden']['command'], 'python3')
+        # Kimi Code (root + plugins/kimi)
+        for path in (ROOT / 'kimi.plugin.json', ROOT / 'plugins' / 'kimi' / 'kimi.plugin.json'):
+            doc = load(path)
+            self.assertEqual(doc['name'], 'eden')
+            self.assertEqual(doc['mcpServers']['eden']['command'], 'python3')
+        # Cursor
+        market = load(ROOT / '.cursor-plugin' / 'marketplace.json')
+        self.assertEqual(market['plugins'][0]['source'], './plugins/cursor')
+        cur = load(ROOT / 'plugins' / 'cursor' / '.cursor-plugin' / 'plugin.json')
+        self.assertEqual(cur['name'], 'eden')
+        self.assertEqual(load(ROOT / 'plugins' / 'cursor' / 'mcp.json')['mcpServers']['eden']['command'], 'python3')
+        # fx (Vercel)
+        self.assertEqual(load(ROOT / 'plugins' / 'fx' / 'mcp.json')['mcpServers']['eden']['command'], 'python3')
+        # OpenClaw bundle + native
+        self.assertEqual(load(ROOT / 'plugins' / 'openclaw' / 'plugin.json')['name'], 'eden')
+        self.assertEqual(load(ROOT / 'plugins' / 'openclaw-native' / 'openclaw.plugin.json')['id'], 'eden')
+        # DeepSeek Harness (dsh)
+        dsh_pkg = load(ROOT / 'plugins' / 'dsh' / 'package.json')
+        self.assertIn('dsh-plugin', dsh_pkg['keywords'])
+        self.assertTrue((ROOT / 'plugins' / 'dsh' / 'cordis.patch.yml').is_file())
+
+    def test_hermes_and_mini_swe_agent_bridges_work(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('eden_hermes', ROOT / 'plugins' / 'hermes' / '__init__.py')
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        reg = mod.register()
+        self.assertEqual(reg['mcp_servers']['eden']['command'], 'python3')
+        self.assertTrue(Path(reg['mcp_servers']['eden']['args'][0]).is_file())
+        out = subprocess.run(['python3', str(ROOT / 'plugins' / 'mini-swe-agent' / 'eden_cli.py'), 'tools'],
+                             capture_output=True, text=True, timeout=30)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn('start_build:', out.stdout)
+
+    @unittest.skipUnless(shutil.which('node'), 'node is not installed on this machine')
+    def test_opencode_openclaw_and_dsh_js_plugins_load_cleanly(self):
+        for rel, expr in (
+            ('plugins/opencode/opencode-eden.mjs', "JSON.stringify(m.edenConfig({}))"),
+            ('plugins/openclaw-native/eden-openclaw.mjs', "JSON.stringify(m.activate({}))"),
+            ('plugins/dsh/eden-dsh-plugin.mjs', "JSON.stringify(m.apply())"),
+        ):
+            script = f"import('{ROOT / rel}').then(m => console.log({expr}))"
+            out = subprocess.run(['node', '-e', script], capture_output=True, text=True, timeout=30)
+            self.assertEqual(out.returncode, 0, out.stderr)
+            parsed = json.loads(out.stdout)
+            self.assertTrue(parsed)
+
+
 if __name__ == '__main__':
     unittest.main()

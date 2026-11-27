@@ -1,0 +1,12 @@
+{
+  "name": "eden-plugins",
+  "owner": {
+    "name": "Fate Labs"
+  },
+  "plugins": [
+    {
+      "name": "eden",
+      "source": "./plugins/cursor"
+    }
+  ]
+}

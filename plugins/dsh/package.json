@@ -1,0 +1,25 @@
+{
+  "name": "dsh-plugin-eden",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Fate Labs Eden MCP server and skill for DeepSeek Harness (dsh).",
+  "type": "module",
+  "keywords": [
+    "dsh-plugin",
+    "eden",
+    "mcp"
+  ],
+  "main": "./eden-dsh-plugin.mjs",
+  "exports": {
+    ".": "./eden-dsh-plugin.mjs",
+    "./package.json": "./package.json"
+  },
+  "engines": {
+    "node": ">=24.9.0"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

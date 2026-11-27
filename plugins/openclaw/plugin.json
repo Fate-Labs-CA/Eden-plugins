@@ -1,0 +1,6 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "eden",
+  "version": "0.2.0",
+  "description": "Eden skills for OpenClaw. Add the Eden MCP server with openclaw mcp add."
+}

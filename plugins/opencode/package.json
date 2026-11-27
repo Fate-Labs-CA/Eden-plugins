@@ -1,0 +1,28 @@
+{
+  "name": "@fatelabs/opencode-eden",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Fate Labs Eden MCP server and skill for OpenCode.",
+  "type": "module",
+  "author": "Fate Labs",
+  "homepage": "https://github.com/Fate-Labs-CA/Eden-plugins#opencode",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Fate-Labs-CA/Eden-plugins.git",
+    "directory": "plugins/opencode"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "keywords": [
+    "opencode",
+    "opencode-plugin",
+    "eden",
+    "mcp"
+  ],
+  "main": "./opencode-eden.mjs",
+  "exports": {
+    ".": "./opencode-eden.mjs",
+    "./package.json": "./package.json"
+  }
+}

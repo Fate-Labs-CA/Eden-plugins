@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "eden": {
+      "command": "python3",
+      "args": [
+        "${PLUGIN_ROOT}/server/eden_mcp.py"
+      ]
+    }
+  }
+}

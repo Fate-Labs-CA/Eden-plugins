@@ -1,0 +1,15 @@
+{
+  "id": "eden",
+  "name": "Eden",
+  "description": "Fate Labs Eden MCP server and skills for OpenClaw.",
+  "activation": {
+    "onStartup": true
+  },
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false
+  },
+  "skills": [
+    "./skills"
+  ]
+}

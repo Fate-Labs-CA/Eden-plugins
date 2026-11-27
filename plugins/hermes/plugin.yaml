@@ -1,0 +1,6 @@
+name: eden
+version: 0.2.0
+description: Fate Labs Eden MCP server and skill for Hermes Agent.
+author: Fate Labs
+skills:
+  - ./skills

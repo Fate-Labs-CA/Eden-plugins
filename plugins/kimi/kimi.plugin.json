@@ -1,0 +1,20 @@
+{
+  "name": "eden",
+  "version": "0.2.0",
+  "description": "Fate Labs Eden: build, follow, and test private specialized models over MCP.",
+  "skills": [
+    "./skills"
+  ],
+  "mcpServers": {
+    "eden": {
+      "command": "python3",
+      "args": [
+        "${KIMI_PLUGIN_ROOT}/server/eden_mcp.py"
+      ],
+      "env": {
+        "EDEN_API_KEY": "${EDEN_API_KEY}",
+        "EDEN_BASE_URL": "${EDEN_BASE_URL}"
+      }
+    }
+  }
+}
