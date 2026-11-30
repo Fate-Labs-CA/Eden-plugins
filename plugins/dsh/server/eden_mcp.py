@@ -429,6 +429,10 @@ class Tools:
         build: str,
         decision: str,
         choice: str,
+        answers: dict | None = None,
+        test: dict | None = None,
+        seeds: list | None = None,
+        simulation: dict | None = None,
         license_version: str | None = None,
         spend_limit_usd: float | None = None,
         feasibility_acknowledged: bool | None = None,
@@ -443,6 +447,14 @@ class Tools:
                                  'accept them. Only if they say yes, call answer_decision again with license_version set to license_terms.version. '
                                  'Never accept on their behalf.')}
         body: dict[str, Any] = {'request_key': _key(request_key), 'station': decision, 'choice': choice, 'by': AGENT_ACTOR}
+        if answers is not None:
+            body['answers'] = answers
+        if test is not None:
+            body['test'] = test
+        if seeds is not None:
+            body['seeds'] = seeds
+        if simulation is not None:
+            body['simulation'] = simulation
         if license_version:
             body['license_version'] = license_version
         if spend_limit_usd is not None:
@@ -606,8 +618,14 @@ TOOLS = {
     'list_builds': _tool("List this project's builds."),
     'wait_for_build': _tool('Wait up to 55 seconds for a build to need an answer, finish or stop, and return its state and new events. Call it again with next_cursor to keep following.', {
         **BUILD, 'seconds': {'type': 'number', 'minimum': 0, 'maximum': MAX_WAIT_SECONDS}, 'after': {'type': 'integer', 'minimum': 0, 'description': 'The next_cursor from the last call.'}}, ('build',)),
-    'answer_decision': _tool('Answer what a build waits for. approve_offer takes approve or revise; retrain_or_deploy takes deploy or retrain. Use promote_model for builds waiting at promote.', {
-        **BUILD, 'decision': {'enum': ['approve_offer', 'retrain_or_deploy']}, 'choice': {'enum': ['approve', 'revise', 'deploy', 'retrain']},
+    'answer_decision': _tool('Answer what a build waits for. answer_questions takes answer or skip (with optional answers/test/seeds); label_test_or_go_on takes go_on/continue or label; approve_offer takes approve or revise; retrain_or_deploy takes deploy or retrain. Use promote_model for builds waiting at promote.', {
+        **BUILD,
+        'decision': {'enum': ['answer_questions', 'label_test_or_go_on', 'approve_offer', 'retrain_or_deploy']},
+        'choice': {'type': 'string', 'minLength': 1, 'maxLength': 64, 'description': 'Choice from build_status legal_next choices (e.g. answer, skip, approve, revise, deploy, retrain, go_on).'},
+        'answers': {'type': 'object', 'description': 'Optional map of interview question id to short plain-text answer when answering answer_questions.'},
+        'test': {'type': 'object', 'description': 'Optional sealed/report test selection for answer_questions.'},
+        'seeds': {'type': 'array', 'description': 'Optional worked seed examples for answer_questions.'},
+        'simulation': {'type': 'object', 'description': 'Optional simulation mode/edits for approve_offer.'},
         'license_version': {'type': 'string', 'minLength': 1, 'maxLength': 128, 'description': (
             "Accepts the base model's license conditions, by the version in license_terms. Set it only after the person has read the "
             'conditions and said they accept them.')},
