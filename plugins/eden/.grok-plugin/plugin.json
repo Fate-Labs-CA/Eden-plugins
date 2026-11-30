@@ -1,7 +1,7 @@
 {
   "name": "eden",
-  "version": "0.1.0",
-  "description": "Build, follow and test private models with Eden from your agent. Promote stays a person's click in the Eden app.",
+  "version": "0.3.0",
+  "description": "Build, follow, manage, promote (when allowed) and test private models end-to-end with Eden from your agent.",
   "skills": "./skills",
   "mcpServers": "./.grok-mcp.json"
 }

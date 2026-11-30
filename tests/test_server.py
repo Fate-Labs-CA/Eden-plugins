@@ -35,6 +35,16 @@ class Eden(http.server.ThreadingHTTPServer):
         super().__init__(('127.0.0.1', 0), Handler)
         self.seen, self.fail_next, self.files, self.sha, self.cut = [], 0, dict(FILES), digest(FILES), False
         self.fleet_refusal = None
+        self.agent_policy = {
+            'project_id': PROJECT,
+            'spend_cap_per_build_usd': 50.0,
+            'spend_cap_monthly_usd': 250.0,
+            'agent_can_promote': False,
+            'month': '2026-11',
+            'monthly_spent_usd': 0.0,
+            'monthly_remaining_usd': 250.0,
+            'agents_may_change': False,
+        }
         self.progress = {'id': BUILD, 'state': 'waiting', 'active_job': None, 'waiting_for': 'approve_offer', 'choices': ['approve', 'revise']}
 
 
@@ -72,8 +82,26 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self._send(200, {'events': [{'sequence': 5}], 'next_cursor': 5})
         if path == f'{base}/build-orders/{BUILD}/decisions':
             if body['station'].lower() == 'promote':
-                return self._send(403, {'error': 'promote_requires_person', 'message': 'Only a person can promote a model.'})
+                if not server.agent_policy.get('agent_can_promote'):
+                    return self._send(403, {
+                        'error': 'agent_promote_disabled',
+                        'message': 'Agent promote is disabled for this project. An owner or admin can enable agent_can_promote in Project Settings or promote manually in the Eden app.',
+                        'next': ['enable_agent_promote_in_project_settings', 'promote_in_the_app'],
+                    })
+                return self._send(201, {'order': {'id': BUILD}, 'job': {'id': 'j' * 32}})
             return self._send(201, {'order': {'id': BUILD}, 'job': {'id': 'j' * 32}})
+        if path == f'{base}/build-orders/{BUILD}/shelf' and self.command == 'POST':
+            return self._send(200, {'order_id': BUILD, 'state': body['to']})
+        if path == f'{base}/build-orders/shelf-failed' and self.command == 'POST':
+            return self._send(200, {'deleted': [BUILD], 'count': 1})
+        if path == f'{base}/build-orders/{BUILD}/warm' and self.command == 'POST':
+            return self._send(200, {'order_id': BUILD, 'move': body['move'], 'minutes': body.get('minutes')})
+        if path == f'{base}/build-orders/{BUILD}/messages' and self.command == 'POST':
+            return self._send(200, {'reply': 'acknowledged', 'text': body['text']})
+        if path == f'{base}/build-orders/{BUILD}/sources' and self.command == 'POST':
+            return self._send(201, {'source': body})
+        if path == f'{base}/agent-policy' and self.command == 'GET':
+            return self._send(200, server.agent_policy)
         if path == f'{base}/build-orders/{BUILD}/package':
             return self._send(200, {'order_id': BUILD, 'model': 'm', 'sha256': server.sha, 'total_bytes': sum(map(len, server.files.values())),
                                     'files': [{'path': name, 'bytes': len(data)} for name, data in server.files.items()]})
@@ -102,9 +130,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
 class Client:
     """Talks to the server the way an MCP client does: one JSON message per line."""
 
-    def __init__(self, url, key=KEY):
+    def __init__(self, url, key=KEY, *, config_file=None, extra_env=None):
         env = {name: value for name, value in os.environ.items() if not name.startswith('EDEN_')}
-        env.update({'EDEN_BASE_URL': url, **({'EDEN_API_KEY': key} if key else {})})
+        # Isolate tests from any real ~/.eden/config.json on the developer's machine unless explicitly passed.
+        env['EDEN_CONFIG_FILE'] = str(config_file) if config_file is not None else '/nonexistent/eden-test-config.json'
+        if url is not None:
+            env['EDEN_BASE_URL'] = url
+        if key is not None:
+            env['EDEN_API_KEY'] = key
+        if extra_env:
+            env.update(extra_env)
         self.process = subprocess.Popen([sys.executable, str(SERVER)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env)
         self.next = 0
 
@@ -157,15 +192,165 @@ class Case(unittest.TestCase):
         self.assertEqual(json.loads(self.client.process.stdout.readline())['error']['code'], -32700)
         self.assertEqual(self.client.send('ping')['result'], {})
 
-    def test_there_is_no_way_to_promote(self):
+    def test_promote_model_respects_server_policy_and_never_fakes_success(self):
         tools = self.client.send('tools/list')['result']['tools']
-        self.assertFalse([tool['name'] for tool in tools if 'promote' in tool['name'].lower()])
+        names = {tool['name'] for tool in tools}
+        self.assertIn('promote_model', names)
         decision = next(tool for tool in tools if tool['name'] == 'answer_decision')['inputSchema']['properties']['decision']
         self.assertNotIn('promote', decision['enum'])
-        for name, arguments in (('promote', {'build': BUILD}), ('answer_decision', {'build': BUILD, 'decision': 'promote', 'choice': 'approve'}),
-                                ('answer_decision', {'build': BUILD, 'decision': 'PROMOTE', 'choice': 'approve'})):
-            self.assertTrue(self.client.tool(name, **arguments)['isError'])
-        self.assertFalse(self.sent('/decisions'), 'the call never left the server')
+        # answer_decision still refuses promote before sending
+        for arguments in ({'build': BUILD, 'decision': 'promote', 'choice': 'approve'},
+                          {'build': BUILD, 'decision': 'PROMOTE', 'choice': 'approve'}):
+            self.assertTrue(self.client.tool('answer_decision', **arguments)['isError'])
+        self.assertFalse(self.sent('/decisions'), 'answer_decision promote never left the server')
+
+        # When agent_can_promote is disabled (default), server refuses with 403 agent_promote_disabled
+        refused = self.client.tool('promote_model', build=BUILD)
+        self.assertTrue(refused['isError'])
+        err = json.loads(refused['content'][0]['text'])
+        self.assertEqual(err['error'], 'agent_promote_disabled')
+        self.assertEqual(err['status'], 403)
+        body = self.sent('/decisions')[-1][2]
+        self.assertEqual((body['station'], body['choice'], body['by']), ('promote', 'approve', 'test_agent'))
+
+        # When agent_can_promote is enabled on the project, promote_model succeeds
+        self.eden.agent_policy['agent_can_promote'] = True
+        ok = self.client.tool('promote_model', build=BUILD)
+        self.assertFalse(ok['isError'])
+        self.assertEqual(ok['structuredContent']['id'], BUILD)
+
+    def test_default_url_and_version_and_config_file_fallback(self):
+        sys.path.insert(0, str(SERVER.parent))
+        import importlib
+        import eden_mcp
+        importlib.reload(eden_mcp)
+        self.assertEqual(eden_mcp.DEFAULT_URL, 'https://eden.fatelabs.ca')
+        self.assertEqual(eden_mcp.SERVER_INFO['version'], '0.3.0')
+
+        with tempfile.TemporaryDirectory() as folder:
+            cfg = Path(folder) / 'config.json'
+            # 1. Reads lowercase api_key and base_url when env vars are unset
+            cfg.write_text(json.dumps({'api_key': KEY, 'base_url': self.url}))
+            client = Client(None, key=None, config_file=cfg)
+            self.addCleanup(client.close)
+            reply = client.tool('list_builds')
+            self.assertFalse(reply['isError'], reply)
+            self.assertNotIn(KEY, json.dumps(reply))
+
+            # 2. Reads uppercase EDEN_API_KEY and EDEN_BASE_URL keys too
+            cfg_upper = Path(folder) / 'upper.json'
+            cfg_upper.write_text(json.dumps({'EDEN_API_KEY': KEY, 'EDEN_BASE_URL': self.url}))
+            client_upper = Client(None, key=None, config_file=cfg_upper)
+            self.addCleanup(client_upper.close)
+            self.assertFalse(client_upper.tool('list_builds')['isError'])
+
+            # 3. Unexpanded placeholder env vars fall back to config file cleanly
+            client_placeholder = Client('${EDEN_BASE_URL}', key='${EDEN_API_KEY}', config_file=cfg)
+            self.addCleanup(client_placeholder.close)
+            self.assertFalse(client_placeholder.tool('list_builds')['isError'])
+
+            # 4. Env vars ALWAYS win over config file
+            cfg_wrong = Path(folder) / 'wrong.json'
+            cfg_wrong.write_text(json.dumps({'api_key': 'edk_wrong_from_file', 'base_url': 'http://127.0.0.1:1'}))
+            client_env_wins = Client(self.url, key=KEY, config_file=cfg_wrong)
+            self.addCleanup(client_env_wins.close)
+            self.assertFalse(client_env_wins.tool('list_builds')['isError'])
+
+            # 5. Corrupt/invalid JSON config file is ignored cleanly
+            cfg_bad = Path(folder) / 'bad.json'
+            cfg_bad.write_text('{not json')
+            client_bad = Client(self.url, key=None, config_file=cfg_bad)
+            self.addCleanup(client_bad.close)
+            err = json.loads(client_bad.tool('list_builds')['content'][0]['text'])
+            self.assertEqual(err['error'], 'no_api_key')
+
+            # 6. Default ~/.eden/config.json path is read when HOME is set and EDEN_CONFIG_FILE is absent
+            eden_dir = Path(folder) / '.eden'
+            eden_dir.mkdir()
+            (eden_dir / 'config.json').write_text(json.dumps({'api_key': KEY, 'base_url': self.url}))
+            env_home = {name: value for name, value in os.environ.items() if not name.startswith('EDEN_')}
+            env_home['HOME'] = folder
+            proc = subprocess.Popen([sys.executable, str(SERVER)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env_home)
+            try:
+                proc.stdin.write(json.dumps({'jsonrpc': '2.0', 'id': 1, 'method': 'tools/call', 'params': {'name': 'list_builds', 'arguments': {}}}) + '\n')
+                proc.stdin.flush()
+                res = json.loads(proc.stdout.readline())['result']
+                self.assertFalse(res['isError'], res)
+            finally:
+                proc.stdin.close()
+                proc.wait(timeout=10)
+                proc.stdout.close()
+                proc.stderr.close()
+
+    def test_full_control_build_tools_and_decision_options(self):
+        base = f'/api/projects/{PROJECT}'
+
+        # delete_build / archive_build / restore_build
+        for tool_name, expected_to in (('delete_build', 'deleted'), ('archive_build', 'archived'), ('restore_build', 'listed')):
+            reply = self.client.tool(tool_name, build=BUILD)
+            self.assertFalse(reply['isError'], tool_name)
+            self.assertEqual(reply['structuredContent']['state'], expected_to)
+            method, path, body, _ = self.sent('/shelf')[-1]
+            self.assertEqual((method, path, body), ('POST', f'{base}/build-orders/{BUILD}/shelf', {'to': expected_to}))
+
+        # delete_failed_builds
+        reply = self.client.tool('delete_failed_builds')
+        self.assertFalse(reply['isError'])
+        self.assertEqual(reply['structuredContent']['count'], 1)
+        method, path, body, _ = self.sent('/shelf-failed')[-1]
+        self.assertEqual((method, path, body), ('POST', f'{base}/build-orders/shelf-failed', {}))
+
+        # warm_build
+        reply = self.client.tool('warm_build', build=BUILD, move='warm', minutes=15)
+        self.assertFalse(reply['isError'])
+        method, path, body, _ = self.sent('/warm')[-1]
+        self.assertEqual((method, path, body), ('POST', f'{base}/build-orders/{BUILD}/warm', {'move': 'warm', 'minutes': 15}))
+        reply_stop = self.client.tool('warm_build', build=BUILD, move='stop')
+        self.assertFalse(reply_stop['isError'])
+        self.assertEqual(self.sent('/warm')[-1][2], {'move': 'stop'})
+        self.assertTrue(self.client.tool('warm_build', build=BUILD, move='nope')['isError'])
+        self.assertTrue(self.client.tool('warm_build', build=BUILD, move='extend', minutes=61)['isError'])
+
+        # send_build_message
+        reply = self.client.tool('send_build_message', build=BUILD, text='Why did loss spike?')
+        self.assertFalse(reply['isError'])
+        method, path, body, _ = self.sent('/messages')[-1]
+        self.assertEqual((method, path, body), ('POST', f'{base}/build-orders/{BUILD}/messages', {'text': 'Why did loss spike?'}))
+        self.assertTrue(self.client.tool('send_build_message', build=BUILD, text='')['isError'])
+
+        # attach_source
+        reply = self.client.tool('attach_source', build=BUILD, kind='public', dataset_id='asappresearch/abcd')
+        self.assertFalse(reply['isError'], reply)
+        method, path, body, _ = self.sent('/sources')[-1]
+        self.assertEqual((method, path), ('POST', f'{base}/build-orders/{BUILD}/sources'))
+        self.assertEqual(body['kind'], 'public')
+        self.assertEqual(body['dataset_id'], 'asappresearch/abcd')
+        self.assertIn('request_key', body)
+        # mismatched ref field refused before sending
+        before = len(self.sent('/sources'))
+        self.assertTrue(self.client.tool('attach_source', build=BUILD, kind='public', upload_id='a' * 32)['isError'])
+        self.assertTrue(self.client.tool('attach_source', build=BUILD, kind='repo')['isError'])
+        self.assertEqual(len(self.sent('/sources')), before)
+
+        # get_agent_policy
+        reply = self.client.tool('get_agent_policy')
+        self.assertFalse(reply['isError'])
+        self.assertEqual(reply['structuredContent']['spend_cap_per_build_usd'], 50.0)
+        self.assertIs(reply['structuredContent']['agent_can_promote'], False)
+        self.assertEqual(self.sent('/agent-policy')[-1][:2], ('GET', f'{base}/agent-policy'))
+
+        # answer_decision with spend_limit_usd (#548) and feasibility_acknowledged (#547)
+        reply = self.client.tool('answer_decision', build=BUILD, decision='approve_offer', choice='approve',
+                                 spend_limit_usd=25.5, feasibility_acknowledged=True)
+        self.assertFalse(reply['isError'], reply)
+        body = self.sent('/decisions')[-1][2]
+        self.assertEqual(body['spend_limit_usd'], 25.5)
+        self.assertIs(body['feasibility_acknowledged'], True)
+        # invalid spend_limit_usd refused before sending
+        before = len(self.sent('/decisions'))
+        self.assertTrue(self.client.tool('answer_decision', build=BUILD, decision='approve_offer', choice='approve', spend_limit_usd=0)['isError'])
+        self.assertTrue(self.client.tool('answer_decision', build=BUILD, decision='approve_offer', choice='approve', spend_limit_usd=-5)['isError'])
+        self.assertEqual(len(self.sent('/decisions')), before)
 
     def test_a_build_is_marked_as_an_agents(self):
         reply = self.client.tool('start_build', prompt='Sort tickets', train_rows=10, settings={'steps': 2})
@@ -323,6 +508,25 @@ class MoneyAnswers(Case):
     def test_no_top_up_move_when_credit_is_enough(self):
         self.assertNotIn('top_up', self.moves(agent_may_approve=True, insufficient_credit=None))
 
+    def test_promote_legal_next_follows_requires_person(self):
+        # When project has agent_can_promote enabled, Eden sets requires_person=False -> agent may call promote_model
+        moves_agent = self.moves(waiting_for='promote', requires_person=False)
+        self.assertIn('promote_model', moves_agent)
+        self.assertEqual(moves_agent['promote_model']['who'], 'agent')
+        self.assertNotIn('promote', moves_agent)
+
+        # When requires_person is True (or omitted), promote stays a person's move with approval_link
+        moves_person = self.moves(waiting_for='promote', requires_person=True)
+        self.assertIn('promote', moves_person)
+        self.assertEqual(moves_person['promote']['who'], 'person')
+        self.assertIn('approval_link', moves_person['promote'])
+        self.assertNotIn('promote_model', moves_person)
+
+        self.eden.progress = {'id': BUILD, 'state': 'waiting', 'active_job': None, 'waiting_for': 'promote'}
+        status = self.client.tool('build_status', build=BUILD)['structuredContent']
+        moves_default = {move['move']: move for move in status['legal_next']}
+        self.assertEqual(moves_default['promote']['who'], 'person')
+
     def test_fleet_tools_reach_their_routes(self):
         base = f'/api/projects/{PROJECT}/agent-fleet'
         self.client.tool('get_agent_fleet')
@@ -345,10 +549,17 @@ class Skill(unittest.TestCase):
         from eden_mcp import TOOLS
         text = (ROOT / 'plugins/eden/skills/eden/SKILL.md').read_text()
         self.assertRegex(text, r'\A---\nname: eden\ndescription: .+\n---\n')
-        words = set(re.findall(r'`([a-z]+_[a-z_]+)`', text)) - {'accept_terms', 'still_running', 'next_cursor', 'waiting_for', 'approve_offer', 'retrain_or_deploy', 'no_api_key', 'request_key', 'legal_next', 'top_up'}
+        words = set(re.findall(r'`([a-z]+_[a-z_]+)`', text)) - {
+            'accept_terms', 'still_running', 'next_cursor', 'waiting_for', 'approve_offer', 'retrain_or_deploy',
+            'no_api_key', 'request_key', 'legal_next', 'top_up', 'agent_can_promote', 'spend_limit_usd',
+            'feasibility_acknowledged', 'api_key', 'base_url', 'agent_promote_disabled', 'answer_questions',
+            'requires_person', 'intake_upload', 'trace_batch', 'upload_id', 'trace_batch_id', 'repository_id', 'dataset_id',
+        }
         self.assertTrue(words)
         self.assertEqual(words - set(TOOLS), set())
-        self.assertIn('Only a person can promote', text)
+        self.assertIn('agent_can_promote', text)
+        self.assertIn('promote_model', text)
+        self.assertIn('~/.eden/config.json', text)
 
 
 class Boundary(unittest.TestCase):

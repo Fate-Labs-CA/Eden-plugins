@@ -1,6 +1,6 @@
 {
   "name": "eden",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Fate Labs Eden: build, follow, and test private specialized models over MCP.",
   "author": {
     "name": "Fate Labs"

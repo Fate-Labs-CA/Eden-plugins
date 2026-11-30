@@ -68,7 +68,7 @@ class Codex(unittest.TestCase):
             eden = next(item for item in self.status(env) if item['name'] == 'eden')
             self.assertEqual(eden['serverInfo']['name'], 'eden')
             self.assertIn('start_build', eden['tools'])
-            self.assertFalse([name for name in eden['tools'] if 'promote' in name])
+            self.assertIn('promote_model', eden['tools'])
             self.assertTrue(list(Path(home).rglob('skills/eden/SKILL.md')))
 
     def test_plain_mcp_setup_for_any_client(self):

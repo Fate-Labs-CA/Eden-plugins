@@ -8,11 +8,13 @@ export const SERVER_FILE = fileURLToPath(new URL('../server/eden_mcp.py', import
 
 /** The entry Pi is given. Pure, so the tests read exactly what Pi gets. The key is not copied: the server reads EDEN_API_KEY from Pi's environment. */
 export function edenServer(env = process.env) {
+  const serverEnv = { EDEN_API_KEY: '${EDEN_API_KEY}' };
+  if (env.EDEN_BASE_URL) serverEnv.EDEN_BASE_URL = env.EDEN_BASE_URL;
   return {
     command: 'python3',
     args: [SERVER_FILE],
-    env: { EDEN_API_KEY: '${EDEN_API_KEY}', EDEN_BASE_URL: env.EDEN_BASE_URL || 'http://127.0.0.1:8787' },
-    description: 'Eden: start a build, follow it, answer its decisions, read its traces and test the model it made',
+    env: serverEnv,
+    description: 'Eden: start a build, follow it, answer its decisions, manage or promote when allowed, read its traces and test the model it made',
     exposure: 'deferred',
   };
 }

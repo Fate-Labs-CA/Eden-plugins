@@ -1,6 +1,6 @@
 {
   "name": "eden-plugins",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Eden for coding agents. For Pi, installing this repo gives the same package as plugins/eden.",
   "keywords": ["pi-package", "eden", "mcp"],

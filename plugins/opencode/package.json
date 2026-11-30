@@ -1,6 +1,6 @@
 {
   "name": "@fatelabs/opencode-eden",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Fate Labs Eden MCP server and skill for OpenCode.",
   "type": "module",

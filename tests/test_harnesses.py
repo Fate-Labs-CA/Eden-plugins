@@ -170,7 +170,40 @@ class EstelleParityHarnesses(unittest.TestCase):
         # DeepSeek Harness (dsh)
         dsh_pkg = load(ROOT / 'plugins' / 'dsh' / 'package.json')
         self.assertIn('dsh-plugin', dsh_pkg['keywords'])
+        self.assertEqual(dsh_pkg['version'], '0.3.0')
         self.assertTrue((ROOT / 'plugins' / 'dsh' / 'cordis.patch.yml').is_file())
+        # All synced harness manifests are bumped to 0.3.0 and contain no hardcoded localhost default URL
+        for manifest_path in (
+            ROOT / 'gemini-extension.json',
+            ROOT / 'kimi.plugin.json',
+            ROOT / 'plugins' / 'antigravity' / 'plugin.json',
+            ROOT / 'plugins' / 'gemini' / 'gemini-extension.json',
+            ROOT / 'plugins' / 'qwen' / 'qwen-extension.json',
+            ROOT / 'plugins' / 'kimi' / 'kimi.plugin.json',
+            ROOT / 'plugins' / 'cursor' / '.cursor-plugin' / 'plugin.json',
+            ROOT / 'plugins' / 'opencode' / 'package.json',
+            ROOT / 'plugins' / 'openclaw' / 'plugin.json',
+            ROOT / 'plugins' / 'openclaw-native' / 'package.json',
+            ROOT / 'plugins' / 'eden' / '.claude-plugin' / 'plugin.json',
+            ROOT / 'plugins' / 'eden' / '.codex-plugin' / 'plugin.json',
+            ROOT / 'plugins' / 'eden' / '.grok-plugin' / 'plugin.json',
+            ROOT / 'plugins' / 'eden' / 'package.json',
+            ROOT / 'package.json',
+        ):
+            self.assertEqual(load(manifest_path)['version'], '0.3.0', manifest_path)
+        for synced_server in ROOT.glob('plugins/*/server/eden_mcp.py'):
+            self.assertEqual(synced_server.read_text(), SERVER.read_text(), synced_server)
+        for cfg_path in (
+            ROOT / 'plugins' / 'eden' / '.mcp.json',
+            ROOT / 'plugins' / 'eden' / '.grok-mcp.json',
+            ROOT / 'plugins' / 'eden' / 'pi' / 'eden-extension.mjs',
+            ROOT / 'plugins' / 'opencode' / 'opencode-eden.mjs',
+            ROOT / 'plugins' / 'dsh' / 'cordis.patch.yml',
+            ROOT / 'plugins' / 'hermes' / '__init__.py',
+            ROOT / 'plugins' / 'openclaw-native' / 'eden-openclaw.mjs',
+            ROOT / 'plugins' / 'fx' / 'mcp.json',
+        ):
+            self.assertNotIn('127.0.0.1:8787', cfg_path.read_text(), cfg_path)
 
     def test_hermes_and_mini_swe_agent_bridges_work(self):
         import importlib.util

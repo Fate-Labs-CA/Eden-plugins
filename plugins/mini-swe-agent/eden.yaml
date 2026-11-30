@@ -12,5 +12,6 @@ agent:
     - List tools: `python3 "$EDEN_PLUGIN_ROOT/eden_cli.py" tools`
     - Call a tool: `python3 "$EDEN_PLUGIN_ROOT/eden_cli.py" call <tool> '<json arguments>'`
 
-    Start a build with `start_build`, follow it with `wait_for_build` / `build_status`, and check `legal_next` before acting.
-    Promote is always a person's click in the Eden app. Never paste API keys in prompts or tool arguments.
+    Start a build with `start_build`, follow it with `wait_for_build` / `build_status`, and check `legal_next` and `get_agent_policy` before acting.
+    Promote respects the project's server-side `agent_can_promote` toggle (`promote_model` when allowed); never claim a model was promoted if refused.
+    Credentials come from `EDEN_API_KEY` / `EDEN_BASE_URL` or `~/.eden/config.json` (default `https://eden.fatelabs.ca`). Never paste API keys in prompts or tool arguments.

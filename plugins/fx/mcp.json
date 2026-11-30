@@ -7,7 +7,7 @@
       ],
       "env": {
         "EDEN_API_KEY": "${EDEN_API_KEY}",
-        "EDEN_BASE_URL": "${EDEN_BASE_URL:-http://127.0.0.1:8787}"
+        "EDEN_BASE_URL": "${EDEN_BASE_URL:-}"
       }
     }
   }
