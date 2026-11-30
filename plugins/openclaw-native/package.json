@@ -1,6 +1,6 @@
 {
   "name": "@fatelabs/openclaw-eden",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Fate Labs Eden native plugin for OpenClaw.",
   "type": "module",

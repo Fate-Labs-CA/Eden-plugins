@@ -1,6 +1,6 @@
 {
   "name": "@fatelabs/pi-eden",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Eden for Pi: the Eden MCP server and the Eden skill.",
   "keywords": ["pi-package", "pi", "pi-extension", "eden", "mcp"],

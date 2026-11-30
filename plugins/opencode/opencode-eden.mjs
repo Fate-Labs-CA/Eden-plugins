@@ -7,14 +7,13 @@ export const SERVER_NAME = 'eden';
 export const SERVER_FILE = join(PLUGIN_ROOT, 'server', 'eden_mcp.py');
 
 export function edenConfig(config = {}, { root = PLUGIN_ROOT, env = process.env } = {}) {
+  const environment = { EDEN_API_KEY: '{env:EDEN_API_KEY}' };
+  if (env.EDEN_BASE_URL) environment.EDEN_BASE_URL = env.EDEN_BASE_URL;
   const server = {
     type: 'local',
     command: ['python3', join(root, 'server', 'eden_mcp.py')],
     enabled: true,
-    environment: {
-      EDEN_API_KEY: '{env:EDEN_API_KEY}',
-      EDEN_BASE_URL: env.EDEN_BASE_URL || 'http://127.0.0.1:8787',
-    },
+    environment,
   };
   const instructions = [...(config.instructions ?? [])];
   const own = join(root, 'instructions.md');

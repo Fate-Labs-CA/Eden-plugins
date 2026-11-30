@@ -14,17 +14,18 @@ import shutil
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE_SERVER = ROOT / 'plugins' / 'eden' / 'server' / 'eden_mcp.py'
 SOURCE_SKILL = ROOT / 'plugins' / 'eden' / 'skills' / 'eden' / 'SKILL.md'
-VERSION = '0.2.0'
+VERSION = '0.3.0'
 
 INSTRUCTIONS = """# Eden
 
-Use Eden's MCP tools to build, train, evaluate, compare, and test private specialized models.
+Use Eden's MCP tools to build, train, evaluate, promote (when allowed), manage, and test private specialized models end-to-end.
 
-- Start a build with `start_build` and follow it with `wait_for_build` / `build_status`.
-- Check `legal_next` before acting: when `approve_offer` or `top_up` is a person's move, show them the link and stop.
-- **Promote is always a person's click in the Eden app.** Never claim a model was promoted or try to bypass it.
+- You can drive Eden end-to-end within the project's agent spend cap (check limits and permissions with `get_agent_policy`).
+- Start a build with `start_build` and follow it with `wait_for_build` / `build_status`. Attach sources at `answer_questions` with `attach_source`, and manage builds with `delete_build`, `archive_build`, `restore_build`, `delete_failed_builds`, `warm_build`, and `send_build_message`.
+- Check `legal_next` before acting: when `approve_offer` or `top_up` is a person's move, show them the link and stop. Pass optional `spend_limit_usd` or `feasibility_acknowledged` to `answer_decision` when needed.
+- Promote respects the project's server-side `agent_can_promote` toggle: when `legal_next` lists `promote_model` for the agent (`requires_person` is false), you may call `promote_model`; otherwise show the person the approval link and stop. Never claim a model was promoted if refused.
 - Report real sealed test results and failures honestly; never fabricate metrics.
-- Read `EDEN_API_KEY` and `EDEN_BASE_URL` from the process environment; never ask for or paste keys in prompts or tool arguments.
+- Credentials come from `EDEN_API_KEY` / `EDEN_BASE_URL` in the environment or `~/.eden/config.json` (default `https://eden.fatelabs.ca`); never ask for or paste keys in prompts or tool arguments.
 """
 
 
@@ -232,14 +233,13 @@ export const SERVER_NAME = 'eden';
 export const SERVER_FILE = join(PLUGIN_ROOT, 'server', 'eden_mcp.py');
 
 export function edenConfig(config = {}, { root = PLUGIN_ROOT, env = process.env } = {}) {
+  const environment = { EDEN_API_KEY: '{env:EDEN_API_KEY}' };
+  if (env.EDEN_BASE_URL) environment.EDEN_BASE_URL = env.EDEN_BASE_URL;
   const server = {
     type: 'local',
     command: ['python3', join(root, 'server', 'eden_mcp.py')],
     enabled: true,
-    environment: {
-      EDEN_API_KEY: '{env:EDEN_API_KEY}',
-      EDEN_BASE_URL: env.EDEN_BASE_URL || 'http://127.0.0.1:8787',
-    },
+    environment,
   };
   const instructions = [...(config.instructions ?? [])];
   const own = join(root, 'instructions.md');
@@ -301,7 +301,6 @@ export default {
 
     - id: eden-mcp
       name: '@deepseek-ai/dsh-mcp-client'
-      disabled: !!js '!process.env.EDEN_API_KEY'
       config:
         serverName: eden
         transport: stdio
@@ -309,8 +308,8 @@ export default {
         args:
           - !!js "require('node:path').join(__dirname, 'server', 'eden_mcp.py')"
         env:
-          EDEN_API_KEY: !!js 'process.env.EDEN_API_KEY'
-          EDEN_BASE_URL: !!js "process.env.EDEN_BASE_URL || 'http://127.0.0.1:8787'"
+          EDEN_API_KEY: !!js "process.env.EDEN_API_KEY || ''"
+          EDEN_BASE_URL: !!js "process.env.EDEN_BASE_URL || ''"
 """)
     write_text(dsh / 'eden-dsh-plugin.mjs', """// Eden plugin entry for DeepSeek Harness (dsh).
 import { dirname, join } from 'node:path';
@@ -347,14 +346,14 @@ SKILLS_DIR = PLUGIN_ROOT / 'skills'
 
 def mcp_server_config(env: dict | None = None) -> dict:
     src = os.environ if env is None else env
+    server_env = {'EDEN_API_KEY': '${EDEN_API_KEY}'}
+    if src.get('EDEN_BASE_URL'):
+        server_env['EDEN_BASE_URL'] = src['EDEN_BASE_URL']
     return {
         'name': 'eden',
         'command': 'python3',
         'args': [str(SERVER_FILE)],
-        'env': {
-            'EDEN_API_KEY': '${EDEN_API_KEY}',
-            'EDEN_BASE_URL': src.get('EDEN_BASE_URL', 'http://127.0.0.1:8787'),
-        },
+        'env': server_env,
     }
 
 
@@ -382,8 +381,9 @@ agent:
     - List tools: `python3 "$EDEN_PLUGIN_ROOT/eden_cli.py" tools`
     - Call a tool: `python3 "$EDEN_PLUGIN_ROOT/eden_cli.py" call <tool> '<json arguments>'`
 
-    Start a build with `start_build`, follow it with `wait_for_build` / `build_status`, and check `legal_next` before acting.
-    Promote is always a person's click in the Eden app. Never paste API keys in prompts or tool arguments.
+    Start a build with `start_build`, follow it with `wait_for_build` / `build_status`, and check `legal_next` and `get_agent_policy` before acting.
+    Promote respects the project's server-side `agent_can_promote` toggle (`promote_model` when allowed); never claim a model was promoted if refused.
+    Credentials come from `EDEN_API_KEY` / `EDEN_BASE_URL` or `~/.eden/config.json` (default `https://eden.fatelabs.ca`). Never paste API keys in prompts or tool arguments.
 """)
     write_text(mini / 'eden_cli.py', """#!/usr/bin/env python3
 \"\"\"Zero-dependency bash bridge for mini-swe-agent: speaks JSON-RPC stdio to server/eden_mcp.py.\"\"\"
@@ -472,13 +472,12 @@ export const PLUGIN_ROOT = dirname(fileURLToPath(import.meta.url));
 export const SERVER_FILE = join(PLUGIN_ROOT, 'server', 'eden_mcp.py');
 
 export function edenServer(env = process.env) {
+  const serverEnv = { EDEN_API_KEY: '${EDEN_API_KEY}' };
+  if (env.EDEN_BASE_URL) serverEnv.EDEN_BASE_URL = env.EDEN_BASE_URL;
   return {
     command: 'python3',
     args: [SERVER_FILE],
-    env: {
-      EDEN_API_KEY: '${EDEN_API_KEY}',
-      EDEN_BASE_URL: env.EDEN_BASE_URL || 'http://127.0.0.1:8787',
-    },
+    env: serverEnv,
   };
 }
 
@@ -502,7 +501,7 @@ export default { id: 'eden', register: activate };
                 'args': ['server/eden_mcp.py'],
                 'env': {
                     'EDEN_API_KEY': '${EDEN_API_KEY}',
-                    'EDEN_BASE_URL': '${EDEN_BASE_URL:-http://127.0.0.1:8787}',
+                    'EDEN_BASE_URL': '${EDEN_BASE_URL:-}',
                 },
             }
         }

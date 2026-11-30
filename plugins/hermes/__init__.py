@@ -11,14 +11,14 @@ SKILLS_DIR = PLUGIN_ROOT / 'skills'
 
 def mcp_server_config(env: dict | None = None) -> dict:
     src = os.environ if env is None else env
+    server_env = {'EDEN_API_KEY': '${EDEN_API_KEY}'}
+    if src.get('EDEN_BASE_URL'):
+        server_env['EDEN_BASE_URL'] = src['EDEN_BASE_URL']
     return {
         'name': 'eden',
         'command': 'python3',
         'args': [str(SERVER_FILE)],
-        'env': {
-            'EDEN_API_KEY': '${EDEN_API_KEY}',
-            'EDEN_BASE_URL': src.get('EDEN_BASE_URL', 'http://127.0.0.1:8787'),
-        },
+        'env': server_env,
     }
 
 
