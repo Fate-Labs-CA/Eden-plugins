@@ -4,7 +4,7 @@ Let Estelle, Claude Code, Codex, Kimi Code, Grok Build, DeepSeek Harness (`dsh`)
 
 This repo is private and holds client code only. It talks to Eden over Eden's API. There's one server file, Python 3.9 or newer, with nothing to install.
 
-**Promote stays a person's click in the Eden app.** There's no tool for it, and Eden refuses every other way. An agent's answers are recorded as an agent's, never as a person's.
+**Promote is a person's click in the Eden app by default (`agent_can_promote: false`).** An owner or admin can enable `agent_can_promote` per project in Project settings (`POST /api/projects/{project}/agent-policy`) so full-scope API keys and the `promote_model` tool may promote; otherwise Eden refuses with `agent_promote_disabled`. An agent's answers are recorded as an agent's, never as a person's.
 
 ## Estelle first
 
