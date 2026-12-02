@@ -7,6 +7,7 @@ import http.server
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -35,6 +36,7 @@ class Eden(http.server.ThreadingHTTPServer):
         super().__init__(('127.0.0.1', 0), Handler)
         self.seen, self.fail_next, self.files, self.sha, self.cut = [], 0, dict(FILES), digest(FILES), False
         self.fleet_refusal = None
+        self.fleet_monitor_refusal = None
         self.agent_policy = {
             'project_id': PROJECT,
             'spend_cap_per_build_usd': 50.0,
@@ -118,6 +120,53 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if server.fleet_refusal:
                 return self._send(*server.fleet_refusal)
             return self._send(200, {'path': path, 'method': self.command, 'body': body})
+        match_fleet_status = re.fullmatch(r'/api/projects/([^/]+)/fleet/status', path)
+        if match_fleet_status and self.command == 'GET':
+            if server.fleet_monitor_refusal:
+                return self._send(*server.fleet_monitor_refusal)
+            proj = match_fleet_status.group(1)
+            return self._send(200, {
+                'project_id': proj,
+                'status': 'healthy',
+                'summary': '1 deployed model healthy; 1 active build healthy.',
+                'models': [{'deployment_id': 'dep-support-v1', 'status': 'healthy', 'requests_per_minute': 120.0, 'tokens_per_second': 120.0, 'p50_ms': 190.0, 'p95_ms': 280.0, 'capacity_utilization_pct': 12.0, 'error_rate_5xx': 0.0, 'error_rate_4xx': 0.0}],
+                'builds': [{'order_id': BUILD, 'status': 'healthy', 'heartbeat_age_s': 4.0}],
+                'alerts': [],
+            })
+        match_model_tel = re.fullmatch(r'/api/projects/([^/]+)/fleet/models/([^/]+)/telemetry', path)
+        if match_model_tel and self.command == 'GET':
+            if server.fleet_monitor_refusal:
+                return self._send(*server.fleet_monitor_refusal)
+            proj, dep = match_model_tel.group(1), match_model_tel.group(2)
+            return self._send(200, {
+                'project_id': proj,
+                'deployment_id': dep,
+                'status': 'near_capacity',
+                'recommended_action': 'scale_up',
+                'requests_per_minute': 4700.0,
+                'tokens_per_second': 3133.3,
+                'p50_ms': 220.0,
+                'p95_ms': 410.0,
+                'capacity_utilization_pct': 94.0,
+                'error_rate_5xx': 0.0,
+                'error_rate_4xx': 0.0,
+                'queue_depth': 18,
+                'alerts': [{'code': 'near_capacity', 'severity': 'warning', 'message': 'Model is at 94.0% capacity.'}],
+            })
+        match_build_health = re.fullmatch(r'/api/projects/([^/]+)/fleet/builds/([^/]+)/health', path)
+        if match_build_health and self.command == 'GET':
+            if server.fleet_monitor_refusal:
+                return self._send(*server.fleet_monitor_refusal)
+            proj, order = match_build_health.group(1), match_build_health.group(2)
+            return self._send(200, {
+                'project_id': proj,
+                'order_id': order,
+                'status': 'stale_heartbeat',
+                'heartbeat_age_s': 185.0,
+                'watchdog_killed': False,
+                'crashed': False,
+                'alerts': [{'code': 'stale_heartbeat', 'severity': 'warning', 'message': 'No heartbeat for 185s.'}],
+            })
         if path == f'{base}/generations':
             return self._send(201, {'id': 'g' * 32, 'state': 'succeeded'})
         if path == f"{base}/jobs/{'g' * 32}/result":
@@ -542,6 +591,129 @@ class MoneyAnswers(Case):
         self.assertFalse(self.sent('/agent-fleet'))
 
 
+class FleetTelemetry(unittest.TestCase):
+    def setUp(self):
+        self.eden = Eden()
+        threading.Thread(target=self.eden.serve_forever, daemon=True).start()
+        self.url = f'http://127.0.0.1:{self.eden.server_port}'
+        self.client = Client(self.url)
+        self.addCleanup(self.client.close)
+        self.addCleanup(self.eden.server_close)
+        self.addCleanup(self.eden.shutdown)
+
+    def sent(self, fragment):
+        return [item for item in self.eden.seen if fragment in item[1]]
+
+    def test_fleet_telemetry_tool_schemas(self):
+        tools = {tool['name']: tool for tool in self.client.send('tools/list')['result']['tools']}
+        for name in ('fleet_status', 'model_telemetry', 'build_health'):
+            self.assertIn(name, tools)
+            schema = tools[name]['inputSchema']
+            self.assertEqual(schema['type'], 'object')
+            self.assertIs(schema['additionalProperties'], False)
+            self.assertIn('project_id', schema['properties'])
+            self.assertNotIn('project_id', schema['required'])
+            self.assertNotIn('\u2014', tools[name]['description'])
+
+        self.assertEqual(tools['fleet_status']['inputSchema']['required'], [])
+        self.assertEqual(tools['model_telemetry']['inputSchema']['required'], ['deployment_id'])
+        self.assertEqual(tools['build_health']['inputSchema']['required'], ['order_id'])
+
+    def test_fleet_telemetry_tools_reach_default_and_explicit_project_routes(self):
+        other_project = 'a' * 32
+
+        # 1. fleet_status (default project from /api/me, then explicit project_id)
+        reply = self.client.tool('fleet_status')
+        self.assertFalse(reply['isError'], reply)
+        doc = reply['structuredContent']
+        self.assertEqual(doc['project_id'], PROJECT)
+        self.assertEqual(doc['status'], 'healthy')
+        self.assertIn('1 deployed model healthy', doc['summary'])
+        self.assertEqual(json.loads(reply['content'][0]['text']), doc)
+        self.assertEqual(self.sent('/fleet/status')[-1][:2], ('GET', f'/api/projects/{PROJECT}/fleet/status'))
+
+        reply_explicit = self.client.tool('fleet_status', project_id=other_project)
+        self.assertFalse(reply_explicit['isError'], reply_explicit)
+        self.assertEqual(reply_explicit['structuredContent']['project_id'], other_project)
+        self.assertEqual(self.sent('/fleet/status')[-1][:2], ('GET', f'/api/projects/{other_project}/fleet/status'))
+
+        # 2. model_telemetry (default project, then explicit project_id)
+        tel = self.client.tool('model_telemetry', deployment_id='dep-support-v1')
+        self.assertFalse(tel['isError'], tel)
+        tel_doc = tel['structuredContent']
+        self.assertEqual(tel_doc['project_id'], PROJECT)
+        self.assertEqual(tel_doc['deployment_id'], 'dep-support-v1')
+        self.assertEqual(tel_doc['requests_per_minute'], 4700.0)
+        self.assertEqual(tel_doc['capacity_utilization_pct'], 94.0)
+        self.assertEqual(tel_doc['status'], 'near_capacity')
+        self.assertEqual(json.loads(tel['content'][0]['text']), tel_doc)
+        self.assertEqual(
+            self.sent('/telemetry')[-1][:2],
+            ('GET', f'/api/projects/{PROJECT}/fleet/models/dep-support-v1/telemetry'),
+        )
+
+        tel_explicit = self.client.tool('model_telemetry', deployment_id='dep.v2:canary', project_id=other_project)
+        self.assertFalse(tel_explicit['isError'], tel_explicit)
+        self.assertEqual(tel_explicit['structuredContent']['project_id'], other_project)
+        self.assertEqual(
+            self.sent('/telemetry')[-1][:2],
+            ('GET', f'/api/projects/{other_project}/fleet/models/dep.v2%3Acanary/telemetry'),
+        )
+
+        # 3. build_health (default project, then explicit project_id)
+        health = self.client.tool('build_health', order_id=BUILD)
+        self.assertFalse(health['isError'], health)
+        health_doc = health['structuredContent']
+        self.assertEqual(health_doc['project_id'], PROJECT)
+        self.assertEqual(health_doc['order_id'], BUILD)
+        self.assertEqual(health_doc['status'], 'stale_heartbeat')
+        self.assertEqual(json.loads(health['content'][0]['text']), health_doc)
+        self.assertEqual(
+            self.sent('/health')[-1][:2],
+            ('GET', f'/api/projects/{PROJECT}/fleet/builds/{BUILD}/health'),
+        )
+
+        health_explicit = self.client.tool('build_health', order_id=BUILD, project_id=other_project)
+        self.assertFalse(health_explicit['isError'], health_explicit)
+        self.assertEqual(health_explicit['structuredContent']['project_id'], other_project)
+        self.assertEqual(
+            self.sent('/health')[-1][:2],
+            ('GET', f'/api/projects/{other_project}/fleet/builds/{BUILD}/health'),
+        )
+
+    def test_fleet_telemetry_http_errors_preserve_error_code_and_status(self):
+        for tool_name, args, err_code, message in (
+            ('fleet_status', {'project_id': 'c' * 32}, 'project_not_found', 'Project not found.'),
+            ('model_telemetry', {'deployment_id': 'dep-missing'}, 'deployment_not_found', 'No deployed model with that ID in this project.'),
+            ('build_health', {'order_id': BUILD}, 'build_order_not_found', 'Build order not found.'),
+        ):
+            self.eden.fleet_monitor_refusal = (404, {'error': err_code, 'message': message})
+            reply = self.client.tool(tool_name, **args)
+            self.assertTrue(reply['isError'], (tool_name, reply))
+            err = json.loads(reply['content'][0]['text'])
+            self.assertEqual((err['error'], err['message'], err['status']), (err_code, message, 404))
+
+    def test_fleet_telemetry_bad_input_refused_before_sending(self):
+        bad_calls = (
+            ('fleet_status', {'project_id': '../other'}),
+            ('fleet_status', {'project_id': 'not-hex'}),
+            ('fleet_status', {'extra': 1}),
+            ('model_telemetry', {}),
+            ('model_telemetry', {'deployment_id': ''}),
+            ('model_telemetry', {'deployment_id': '../escape'}),
+            ('model_telemetry', {'deployment_id': 'has space'}),
+            ('model_telemetry', {'deployment_id': 'dep-1', 'project_id': 'bad'}),
+            ('build_health', {}),
+            ('build_health', {'order_id': 'not-hex'}),
+            ('build_health', {'order_id': BUILD, 'project_id': 'bad'}),
+        )
+        for name, arguments in bad_calls:
+            reply = self.client.tool(name, **arguments)
+            self.assertTrue(reply['isError'], (name, arguments))
+            self.assertNotIn('There is no tool with that name', reply['content'][0]['text'])
+        self.assertFalse(self.sent('/fleet/'))
+
+
 class Skill(unittest.TestCase):
     def test_the_skill_names_only_tools_that_exist(self):
         import re
@@ -560,6 +732,10 @@ class Skill(unittest.TestCase):
         self.assertIn('agent_can_promote', text)
         self.assertIn('promote_model', text)
         self.assertIn('~/.eden/config.json', text)
+        for tool_name in ('fleet_status', 'model_telemetry', 'build_health'):
+            self.assertIn(tool_name, text)
+        self.assertNotIn('\u2014', text)
+        self.assertNotIn('\u2014', (ROOT / 'instructions.md').read_text())
 
 
 class Boundary(unittest.TestCase):

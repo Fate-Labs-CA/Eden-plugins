@@ -26,6 +26,12 @@ Eden turns one sentence into a tested model. It finds data with clear rights, pi
 - `send_build_message` asks a read-only question in a build's chat thread.
 - `request_pr` returns the integration prompts and the person's link to open a PR once the model is promoted.
 
+## Monitoring fleet and build health
+
+- `fleet_status` reads the live fleet summary for a project: deployed models (RPM, tok/s, p50/p95 latency, capacity utilization, error rates), active build heartbeat/watchdog alerts, and a plain-English summary.
+- `model_telemetry` reads live serving telemetry and alerts for one deployed model by deployment ID (with optional project ID).
+- `build_health` reads live heartbeat freshness, stale-heartbeat alerts, crashes, and watchdog kills for one build order by order ID (with optional project ID).
+
 ## Rules
 
 - Never say a build passed unless `sealed` and `report` say so. A failed or no-gain result is a real answer, so report it as it is.
